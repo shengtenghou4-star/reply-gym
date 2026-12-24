@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; media-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'"><script>
+const tfRoute={
+ value:'',get hash(){return this.value},
+ set hash(v){let next='#'+String(v).replace(/^#/,'');if(next===this.value)return;this.value=next;queueMicrotask(()=>window.dispatchEvent(new Event('hashchange')))}
+};
+document.addEventListener('click',e=>{const link=e.target.closest('a[href^="#"]');if(link){e.preventDefault();tfRoute.hash=link.getAttribute('href')}},true);
+const tfBox=(kind)=>{const name=s=>'reply-gym.course.rc2.'+s;return {getItem:k=>window[kind].getItem(name(k)),setItem:(k,v)=>window[kind].setItem(name(k),v),removeItem:k=>window[kind].removeItem(name(k))}};
+const TFstore=tfBox('localStorage'),TFsession=tfBox('sessionStorage');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>魅力拳馆</title>
+<script id="pm1-widget">
+(function () {
+  var KEY = "meili-quanguan-v1", NAME = "魅力拳馆", STAGE = KEY + '::import', BAK = KEY + '::before-import';
+  // 上次在别的页面里粘贴的进度：在训练器读存档之前先放进去（避免旧页面关闭时把它盖掉）
+  try { var st = TFstore.getItem(STAGE); if (st) { TFstore.setItem(KEY, st); TFstore.removeItem(STAGE); } } catch (e) {}
+  function enc(s) { return btoa(unescape(encodeURIComponent(s))); }
+  function dec(c) { return decodeURIComponent(escape(atob(c))); }
+  function current() {
+    try { if (typeof S !== 'undefined' && S && typeof S === 'object') return JSON.stringify(S); } catch (e) {}
+    try { return TFstore.getItem(KEY); } catch (e) { return null; }
+  }
+  function el(tag, css, text) { var x = document.createElement(tag); if (css) x.style.cssText = css; if (text) x.textContent = text; return x; }
+  function open() {
+    var bg = el('div', 'position:fixed;inset:0;z-index:2147483001;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px');
+    var card = el('div', 'background:#fff;color:#111;max-width:560px;width:100%;border-radius:12px;padding:16px;font:14px/1.6 system-ui,-apple-system,"Microsoft YaHei",sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.4)');
+    card.appendChild(el('div', 'font-weight:700;font-size:16px;margin-bottom:6px', '进度搬家 · ' + NAME));
+    card.appendChild(el('div', 'color:#555;margin-bottom:8px', '导出：点「生成存档码」，复制下面整段，发到微信文件传输助手或存进记事本。导入：在另一边把整段粘进来，点「导入并刷新」，会覆盖那边现在的进度（原来的会留一份备份）。'));
+    var ta = el('textarea', 'width:100%;height:150px;box-sizing:border-box;font:12px/1.4 ui-monospace,Consolas,monospace;padding:8px;border:1px solid #bbb;border-radius:8px;color:#111;background:#fafafa');
+    ta.id = 'pm1-ta'; ta.placeholder = '存档码出现在这里；或者把另一边的存档码粘贴到这里';
+    card.appendChild(ta);
+    var msg = el('div', 'min-height:22px;margin:6px 0;color:#b00'); msg.id = 'pm1-msg';
+    card.appendChild(msg);
+    var row = el('div', 'display:flex;gap:8px;flex-wrap:wrap');
+    function btn(t, f, main) { var b = el('button', 'padding:7px 12px;border-radius:8px;border:1px solid #888;cursor:pointer;font:inherit;' + (main ? 'background:#111;color:#fff' : 'background:#fff;color:#111'), t); b.onclick = f; row.appendChild(b); return b; }
+    btn('生成存档码', function () {
+      var v = current();
+      if (!v) { msg.textContent = '这个浏览器里还没有进度。'; return; }
+      ta.value = 'PM1:' + KEY + ':' + enc(v); ta.focus(); ta.select();
+      var done = function () { msg.style.color = '#070'; msg.textContent = '已生成并复制（' + Math.round(ta.value.length / 1024) + ' KB）。没复制上就手动全选复制。'; };
+      try { navigator.clipboard.writeText(ta.value).then(done, function () { try { document.execCommand('copy'); } catch (e) {} done(); }); }
+      catch (e) { try { document.execCommand('copy'); } catch (x) {} done(); }
+    }, true);
+    btn('导入并刷新', function () {
+      var t = String(ta.value || '').replace(/\s+/g, ''), m = /^PM1:([^:]+):(.+)$/.exec(t);
+      if (!m) { msg.style.color = '#b00'; msg.textContent = '格式不对：存档码应以 PM1: 开头。'; return; }
+      if (m[1] !== KEY) { msg.style.color = '#b00'; msg.textContent = '这段存档码是别的训练器的（' + m[1] + '），这里是 ' + KEY + '。'; return; }
+      var v; try { v = dec(m[2]); JSON.parse(v); } catch (e) { msg.style.color = '#b00'; msg.textContent = '存档码不完整，复制时可能漏了一截。'; return; }
+      try { var old = TFstore.getItem(KEY); if (old) TFstore.setItem(BAK, old); TFstore.setItem(STAGE, v); TFstore.setItem(KEY, v); }
+      catch (e) { msg.style.color = '#b00'; msg.textContent = '浏览器不让写本地存储：' + e; return; }
+      msg.style.color = '#070'; msg.textContent = '已导入，正在刷新…'; setTimeout(function () { location.reload(); }, 300);
+    });
+    btn('关闭', function () { document.body.removeChild(bg); });
+    card.appendChild(row);
+    bg.appendChild(card);
+    bg.onclick = function (e) { if (e.target === bg) document.body.removeChild(bg); };
+    document.body.appendChild(bg);
+  }
+  function add() {
+    if (document.getElementById('pm1-btn')) return;
+    var b = el('button', 'position:fixed;left:8px;bottom:8px;z-index:2147483000;font:12px/1.2 system-ui,-apple-system,"Microsoft YaHei",sans-serif;padding:6px 9px;border-radius:8px;border:1px solid rgba(128,128,128,.6);background:rgba(17,17,17,.78);color:#fff;opacity:.6;cursor:pointer', '进度搬家');
+    b.id = 'pm1-btn'; b.title = '导出 / 导入这个训练器的进度';
+    b.onmouseenter = function () { b.style.opacity = '1'; }; b.onmouseleave = function () { b.style.opacity = '.6'; };
+    b.onclick = open; document.body.appendChild(b);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
+})();
+</script>
+
+<!-- 离线版：去掉了 Google Fonts（国内连不上会卡住首屏），用系统字体 -->
+<style>
+/* VOICE   拳馆训练日程：硬朗、直接、带点幽默，不可爱
+   IDEA    拳馆的对练卡和训练营日程板：红角是对手，蓝角是你
+   PICTURE 今天页的二十一回合进度条和当日五步；对练页的擂台：红蓝两角、读秒、对话
+   COLOUR  白底（夜里深炭），擂台蓝做顶栏大色块，红角做强调，绷带黄做高光
+   TYPE    Barlow Condensed 800 做数字，Inter 加系统中文字体做正文和标题
+   LAYOUT  蓝色顶栏带三道围绳和标签；正文最宽1180px；860px以下单列 */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1015);--paper:light-dark(#ffffff,#161923);--soft:light-dark(#f1f3f8,#1d212b);
+--ink:light-dark(#12141a,#eceef4);--mute:light-dark(#566074,#a3aab9);--line:light-dark(#d6dbe5,#2c323e);
+--blue:light-dark(#1d43d8,#8aa5ff);--ring:light-dark(#1d43d8,#14275f);--red:light-dark(#d9222e,#ff6f75);
+--tape:light-dark(#ffd23a,#e8bd18);--good:light-dark(#0e7a48,#5ed39a);--onb:light-dark(#ffffff,#0b0f1c);
+--fd:"Barlow Condensed","Inter",system-ui,sans-serif;
+--ft:"Inter",-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:140px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--ft);overflow-x:clip}
+h1,h2,h3{line-height:1.15;margin:0 0 .45em;text-wrap:balance}
+h1{font-size:clamp(28px,3.6vw,40px);font-weight:800}
+h2{font-size:clamp(21px,2.4vw,26px);font-weight:800;margin-top:1.3em}
+h3{font-size:17px;font-weight:700;margin-top:.9em}
+h2:first-child,h3:first-child{margin-top:0}
+p{margin:0 0 .7em}
+ul,ol{margin:0 0 .7em;padding-left:1.3em}
+small,.mute{color:var(--mute)}small{font-size:13px;display:inline-block}
+.lead{max-width:68ch;color:var(--mute)}
+.num{font-family:var(--fd);font-weight:800;font-variant-numeric:tabular-nums}
+button,input,textarea{font:inherit;color:inherit}
+a{color:var(--blue)}
+.wrap{max-width:1180px;margin:0 auto;padding:clamp(20px,3vw,36px) max(4vw,16px) 72px}
+.top{position:sticky;top:0;z-index:9;background:var(--ring);color:#fff}
+.topin{max-width:1180px;margin:0 auto;padding:12px max(4vw,16px) 0}
+.brand{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px}
+.brand b{font-size:21px;font-weight:800}
+.brand span{font-size:14px;opacity:.88}
+.brand .sync{margin-left:auto;font-size:13px}
+.ropes{display:grid;gap:4px;margin-top:10px}
+.ropes i{height:2px;border-radius:2px;background:rgba(255,255,255,.5)}
+.ropes i:nth-child(2){background:#ff5a63}
+.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin-top:4px}
+.tabs a{flex:none;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:10px 14px 11px;border-bottom:3px solid transparent;opacity:.78}
+.tabs a.on{opacity:1;border-bottom-color:var(--tape)}
+:focus-visible{outline:3px solid var(--tape);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 18px;border-radius:8px;border:2px solid var(--blue);background:var(--blue);color:var(--onb);font-weight:700;cursor:pointer;text-decoration:none;line-height:1.2}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.sm{min-height:40px;padding:5px 13px;font-size:14px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.live{border-color:var(--red);color:var(--red)}
+.chip{min-height:40px;padding:5px 14px;border-radius:20px;border:1px solid var(--line);background:var(--paper);cursor:pointer;font-weight:600;font-size:14px}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.kick{font-weight:700;color:var(--red);margin-bottom:.2em}
+.kick .num{font-size:24px}
+.vote{font-size:15px}
+.rounds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0 24px}
+.rg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.rg b{grid-column:1/-1;font-size:13px;color:var(--mute)}
+.rc{height:34px;border-radius:5px;background:var(--soft);border:1px solid var(--line);display:grid;place-items:center;font:800 15px/1 var(--fd);color:var(--mute)}
+.rc.done{background:var(--blue);border-color:var(--blue);color:var(--onb)}
+.p2 .rc.done{background:var(--red);border-color:var(--red)}
+.p3 .rc.done{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.rc.cur{border:2px solid var(--tape);color:var(--ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--tape) 35%,transparent)}
+@media(max-width:600px){.rounds{grid-template-columns:minmax(0,1fr);gap:10px}}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.step{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px}
+.step .k{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:800 24px/1 var(--fd);background:var(--soft)}
+.step.ok .k{background:var(--good);color:var(--onb)}
+.step h3{margin:6px 0 4px}
+@media(max-width:600px){.step{grid-template-columns:minmax(0,1fr);gap:6px}.step .k{width:36px;height:36px;font-size:20px}}
+.boot{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px;margin:8px 0 12px}
+.item{background:var(--soft);border-radius:8px;padding:10px 12px}
+.item b{display:block;line-height:1.35;margin-bottom:3px}
+.item p{margin:0 0 .3em}
+.item.ift{border-left:4px solid var(--blue)}
+.act{font-weight:600}
+.okt{color:var(--good);font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.st{display:flex;flex-direction:column}
+.st .num{font-size:34px;line-height:1}
+.sc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.sc:first-child{border-top:0;padding-top:0}.sc:last-child{padding-bottom:0}
+@media(max-width:600px){.sc{grid-template-columns:minmax(0,1fr)}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:4px;background:var(--soft);color:var(--mute);margin:0 6px 4px 0;vertical-align:1px}
+.tag.en{background:var(--blue);color:var(--onb)}
+.tag.l3{background:var(--red);color:var(--onb)}
+.settings{display:grid;gap:12px}
+.set{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:10px;align-items:center}
+@media(max-width:600px){.set{grid-template-columns:minmax(0,1fr);gap:4px}}
+.filt{margin:6px 0 10px}
+.brief{display:grid;gap:4px;max-width:76ch;margin-bottom:18px}
+.brief p{margin:0}
+.ringbox{position:relative;border:3px solid var(--ring);border-radius:12px;background:color-mix(in srgb,var(--blue) 6%,var(--paper));padding:20px 16px 8px}
+.ringbox::before,.ringbox::after{content:"";position:absolute;width:20px;height:20px;border-radius:5px}
+.ringbox::before{top:-11px;left:-11px;background:var(--red)}
+.ringbox::after{bottom:-11px;right:-11px;background:var(--blue)}
+.msg{width:fit-content;max-width:min(640px,88%);margin:0 0 12px;padding:10px 14px;border-radius:12px;background:var(--paper);border:1px solid var(--line)}
+.msg.opp{border-left:4px solid var(--red)}
+.msg.me{margin-left:auto;border-right:4px solid var(--blue);background:color-mix(in srgb,var(--blue) 12%,var(--paper))}
+.msg .who{display:block;font-size:12px;font-weight:700;color:var(--mute)}
+.msg p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.mood{display:flex;gap:3px;margin-top:6px}.mood i{width:14px;height:6px;border-radius:2px;background:var(--line)}.mood i:nth-child(3){margin-right:6px}
+.mood i.on{background:var(--good)}.mood i.neg{background:var(--red)}
+.think{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:15px;padding:4px 0 12px}
+.spin{width:20px;height:20px;flex:none;border-radius:50%;border:3px solid var(--line);border-top-color:var(--red);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+.compose{display:grid;grid-template-columns:minmax(0,1fr) 160px;gap:14px;margin-top:22px}
+.compose label{font-size:14px;font-weight:700;display:block;margin-bottom:4px}
+textarea,input[type=text]{width:100%;padding:11px 13px;border-radius:9px;border:1px solid var(--line);background:var(--paper);font-size:16px}
+textarea{resize:vertical;min-height:120px;display:block}
+.clockbox{display:flex;flex-direction:column;justify-content:center;gap:8px;background:var(--ink);color:var(--bg);border-radius:10px;padding:14px}
+.clockbox small{color:inherit;opacity:.7}
+.clock{font:800 42px/1 var(--fd);font-variant-numeric:tabular-nums;white-space:nowrap}
+.clock.hot{color:var(--red)}
+.tbar{height:6px;border-radius:3px;background:color-mix(in srgb,var(--bg) 25%,transparent);overflow:hidden}.tbar i{display:block;height:100%;background:var(--tape);width:100%}
+@media(max-width:600px){.compose{grid-template-columns:minmax(0,1fr)}.clockbox{order:-1;flex-direction:row;align-items:center}.clockbox .tbar{flex:1}.clock{font-size:30px}}
+.partial{min-height:1.5em;font-size:14px;color:var(--mute);font-style:italic}
+.err{border-color:var(--red)}
+.warn{color:var(--red);font-weight:600}
+.bars{display:grid;gap:8px;margin:6px 0 4px}
+.bar{display:grid;grid-template-columns:3.2em minmax(0,1fr) 2.4em;gap:10px;align-items:center;font-size:14px}
+.bar .tr{height:10px;border-radius:5px;background:var(--soft);overflow:hidden}.bar .tr i{display:block;height:100%;background:var(--blue)}
+.bar.low .tr i{background:var(--red)}
+.bar .v{text-align:right;font:800 19px/1 var(--fd)}
+.deb{margin-top:24px}
+.quote,.better{padding:8px 12px;border-radius:0 8px 8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.quote{border-left:4px solid var(--red);background:var(--soft)}
+.better{border-left:4px solid var(--good);background:color-mix(in srgb,var(--good) 10%,var(--paper))}
+.tl{display:grid;gap:8px}.tl div{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:10px;font-size:15px}.tl div>span:first-child{white-space:nowrap}
+@media(max-width:600px){.tl div{grid-template-columns:minmax(0,1fr);gap:0}}
+details>summary{cursor:pointer;font-weight:700;min-height:32px}
+.list{display:grid;gap:10px}
+.list.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.tr2{height:10px;border-radius:5px;background:var(--soft);overflow:hidden;margin:4px 0 8px}.tr2 i{display:block;height:100%;background:var(--red)}
+.big{font-size:40px;line-height:1}
+.ladder{list-style:none;padding:0;margin:0 0 6px;display:grid;gap:2px}
+.lk{width:100%;text-align:left;min-height:36px;padding:4px 10px;border-radius:6px;border:0;background:transparent;cursor:pointer;font-size:14px}
+.ladder .done .lk{color:var(--mute);text-decoration:line-through}
+.ladder .cur .lk{background:var(--tape);color:#111;font-weight:700}
+.hist{list-style:none;padding:0;margin:0;display:grid;gap:8px;font-size:14px}
+.mis{margin:4px 0 6px}
+.flash{max-width:660px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:24px;min-height:230px;display:flex;flex-direction:column;justify-content:center;gap:14px;box-shadow:0 16px 32px -24px rgba(0,0,0,.55)}
+.flash .front{font-size:clamp(20px,2.6vw,26px);font-weight:800;line-height:1.35}
+.flash .back{font-size:17px;border-top:1px dashed var(--line);padding-top:12px}
+.secnav{display:flex;gap:8px;padding:4px 0 10px}
+.wrap>section{margin-top:40px}
+.secnav .chip{flex:none}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mute);font-weight:700}
+.enl{font-style:italic}
+.redline{border-left:4px solid var(--red)}
+.field{display:grid;gap:6px;margin-bottom:14px}
+.field>label{font-weight:700;font-size:14px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;font-size:15px;z-index:20;max-width:min(92vw,520px);opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+pre,.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mute);font-size:13px;white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top"><div class="topin">
+<div class="brand"><b>魅力拳馆</b><span id="sub">第1天 · 底盘</span><span class="sync" id="sync">本机保存</span></div>
+<div class="ropes" aria-hidden="true"><i></i><i></i><i></i></div>
+<nav class="tabs" id="tabs" aria-label="页面"><a href="#today">今天</a><a href="#arena">对练</a><a href="#live">实战</a><a href="#review">复盘</a><a href="#deck">卡组</a><a href="#arsenal">武器库</a></nav>
+</div></header>
+<main>
+<section class="view" id="v-today"></section>
+<section class="view" id="v-arena" hidden></section>
+<section class="view" id="v-live" hidden></section>
+<section class="view" id="v-review" hidden></section>
+<section class="view" id="v-deck" hidden></section>
+<section class="view" id="v-arsenal" hidden></section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nl=s=>esc(s).replace(/\n/g,'<br>');
+const str=v=>typeof v==='string'?v:(v==null?'':String(v));
+const pad=n=>String(n).padStart(2,'0');
+const fmt=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>fmt(new Date());
+const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return fmt(d)};
+const weekKey=()=>{const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return fmt(d)};
+
+const SC=[
+{id:"d1a",d:1,tag:"跟进",lang:"zh",t:"两周没动静的内推",set:"一位校友通话时答应帮你内推，两周没动静。你微信跟进，他回了一句。",goal:"回一条消息，三句以内：不管真实情况是哪种都不亏，而且他的回复能让你分辨出是哪一种。",opp:"在大厂工作五六年的校友，忙，人不坏，但没把你放在心上。",open:"最近比较忙，回头看看。",hid:["真忙，也想帮，但内推要找岗位编号、填表，嫌麻烦一直拖","看过你的简历，觉得跟岗位有差距，推了怕掉自己面子","电话里答应只是客气，本来就没打算推"],trap:"再催一句“那您大概什么时候方便？”——压力越大他越躲；或者干脆不回，等于放弃。",key:"把他的成本降到两分钟（岗位链接、简历、一段能直接转发的介绍），再给一个体面的退路（觉得不合适请直说，或者推荐更合适的岗位）。他转了是情况一；给反馈或推荐别的岗位是情况二；还是没动静是情况三，停止投入。",line:"完全理解您最近忙！岗位链接、简历和一段能直接转发的介绍我放在下面了，您方便时转一下就行，两分钟的事。要是看了觉得我跟这个岗位不太匹配，也请直接告诉我，我很想听您的真实判断。",rule:"跟进不施压：降成本、给退路，让他的回复本身告诉你答案。"},
+{id:"d1b",d:1,tag:"读信号",lang:"zh",t:"只回“哈哈哈”的人",set:"你在微信上给一个认识不久、聊过两次的人分享了一个你觉得很好笑的视频，还配了一段话。对方隔了三小时回了一句。",goal:"判断对方的投入程度，用你的下一条消息（或者先不发）把局面往好处推。",opp:"同校的人，认识不久，性格摸不透。",open:"哈哈哈",hid:["对方在忙，对你不反感，但也没投入多少","对方对这个视频没兴趣，对练习者还可以","对方在礼貌地降温，不想多聊"],trap:"马上再发一个视频，或者长篇解释笑点——你的投入远大于对方，地位往下掉；或者心里一凉直接断联。",key:"一次“哈哈”说明不了什么，连续三次投入不对等才说明问题。别接着聊视频，隔一段时间把话题从“内容”换到“他本人”，问一个关于他的具体问题，给一次机会，然后等他先发。看三个指标：回得快不快、长不长、会不会反问你。",line:"（隔天，不提视频）对了，你上次说在准备的那个面试，后来怎么样了？",rule:"投入跟着对方走：他投入多少就是你的上限，多出来的就是在掉价。"},
+{id:"d2a",d:2,tag:"闲聊",lang:"en",t:"Before class",set:"上课前，一个从没说过话的美国同学坐到你旁边，先开口了。",goal:"三四轮之内，让他下周还想跟你聊。",opp:"友好但没什么耐心的美国同学，闲聊母语者，最怕答案又干又平。",open:"Hey, did you finish the reading? I totally didn't.",hid:["He's just making small talk and will forget you unless something sticks","He's stressed about the class and looking for someone to compare notes with","He's checking whether you're fun or a robot"],trap:"按字面回答（“Yes, I finished it.”）——对话当场死；或者认真总结阅读内容。",key:"闲聊不是在交换信息，是在对气场。接住他的情绪，加一个钩子（自嘲或夸张），再把问题抛回去。",line:"Honestly? I read it twice and understood it zero times. What did you think it was about?",rule:"闲聊不答题：接情绪、加一个钩子、把问题抛回去。"},
+{id:"d2b",d:2,tag:"冷场",lang:"zh",t:"饭桌上的陌生邻座",set:"中国学生聚餐，十个人一桌。你旁边坐着一个第一次见的人，对面几个人聊得很嗨，你们俩之间已经冷了两分钟。",goal:"三轮之内让对方主动聊起来，最好让他觉得“这人挺有意思”。",opp:"第一次来这个局的新同学，有点拘谨，桌上没几个认识的人。",open:"（低头刷手机，时不时抬头看一眼对面）",hid:["对方跟你一样尴尬，在等一个台阶","对方比较社恐，问浅话题会让他更紧张","对方是被朋友硬拉来的，觉得这局没意思"],trap:"查户口式提问（哪个专业？哪年的？哪里人？）——像面试；或者一直不开口。",key:"用你们俩共同的处境开口：两个人一起被冷落本身就是梗。把尴尬点破，尴尬就变成同盟。先自我暴露一点，再问他。",line:"看来我们俩是这桌的观众席啊。你是被谁拉来的？",rule:"冷场先点破：说出你们共同的处境，尴尬就变成同盟。"},
+{id:"d3a",d:3,tag:"追问",lang:"en",t:"The tired alum",set:"跟一位Sample College校友视频咖啡聊天，15分钟。他现在在一家中型科技公司做数据科学家。你刚问了他一天都在做什么。",goal:"让这15分钟像真聊天而不是面试；结束时他主动提出帮你点什么（介绍人、内推、再聊一次），你不用开口求。",opp:"人挺好，有点累，已经做过二十次这种通话；问到点子上他才会打开话匣子。",open:"Uh, it's pretty normal. Lots of meetings, some modeling, and a lot of cleaning data, honestly.",hid:["He's a bit tired of his job and would love to vent to someone who actually listens","He's proud of one project and will light up if you find it","He's bored of standard questions and is judging whether you're worth helping"],trap:"直接跳到你准备好的下一个问题（“What skills do I need?”）——等于没听他说话；或者开始讲你自己。",key:"抓住他话里的一个词往下挖（cleaning data，honestly）。追问会让人更喜欢你（Huang 等，2017）。挖到他有情绪的地方，就是关系起来的地方。",line:"“Honestly” — sounds like the cleaning part is bigger than people think. What's the messiest data you've had to deal with?",rule:"抓对方话里的一个词往下挖，别跳到下一个准备好的问题。"},
+{id:"d3b",d:3,tag:"回扣",lang:"zh",t:"第二次见面",set:"上周你在一个活动上认识了一个人，聊了十分钟，她提到这周有一场很难的考试。今天在食堂碰到了。",goal:"让她感觉被记住，并把关系推进一步（多聊几句，或者约下次）。",opp:"对你印象中性偏好，今天有点累。",open:"诶，好巧！",hid:["她记得你，但想不起你名字，有点尴尬","她考试考砸了，心情不好","她考完了心情很好，正想找人说"],trap:"只说“好巧好巧”然后散了；或者一上来就问“你考得怎么样”——她要是考砸了就很尴尬。",key:"先报自己名字，给她一个台阶；再回扣她上次说的细节，问法要开放，好消息坏消息都能接住。考砸了先共情，别安慰别建议；考好了就放大她的开心。",line:"我是xx，上周那个活动上的。你那场大考是不是已经考完了？感觉怎么样？",rule:"回扣一个细节抵十句寒暄；问法要能同时接住好消息和坏消息。"},
+{id:"d4a",d:4,tag:"求人",lang:"en",t:"Two minutes with the professor",set:"下课后你去找一位几乎不认识你的教授，想让他认真看看示例项目思路，最好以后能帮你写推荐。",goal:"拿到他十分钟的认真关注，让他走的时候对你有正面印象。",opp:"很忙的教授，礼貌，每周有三十个学生来找；尊重问题具体、有准备的学生。",open:"Sure, but I only have a couple of minutes. What's up?",hid:["He's really rushed, but will help if the ask is specific","He gets annoyed by vague “can you help me” requests","He's curious about unusual backgrounds, like logistics moving to data"],trap:"模糊开场（“I want to ask about my project…”）加一大段背景；或者道歉太多（“Sorry to bother you…”）。",key:"一个具体问题、二十秒背景、一个他很容易答应的下一步。向人请教会让对方觉得你更能干（Brooks 等，2015），不用为请教道歉。",line:"Quick one: I'm using store data to predict demand. Is it a bad idea to only use one demand model? If it's easier, I can email you a one-page summary.",rule:"求人三件套：一个具体问题、二十秒背景、一个容易答应的下一步。"},
+{id:"d4b",d:4,tag:"求人",lang:"zh",t:"第一次开口要内推",set:"一位学长在你的目标公司。你们加微信半年，只聊过一次。今天你要第一次开口。",goal:"拿到内推或者一次通话，而且不让他觉得你只在用得着他的时候才出现。",opp:"人不错，但对突然冒出来要内推的人有点烦。",open:"（对话框还停在半年前，他最后一句是“加油”）",hid:["他愿意帮，但前提是你把材料准备到他几乎不用花力气","他所在的组刚冻结招聘，不方便推","他想先聊聊，看你靠不靠谱"],trap:"先发一句“学长在吗？”——让对方先交出注意力却不知道什么事，最招人烦；或者绕半天寒暄才说正事。",key:"一条消息说清楚：我是谁（帮他想起来）、为什么找他（具体）、一个小请求（先请教，不直接要内推）、给他退路。",line:"学长好，我是xx，半年前在xx活动加的您。我在准备xx公司的xx岗，想请教两个问题：这个组看重什么？现在还在招吗？您不方便也完全没关系。",rule:"别发“在吗”：第一条就说清我是谁、要什么、你可以说不。"},
+{id:"d5a",d:5,tag:"拒绝",lang:"en",t:"Dumping the hard part on you",set:"小组作业。一个组员说建模“明显是你的强项”，想让你全包，他做PPT。",goal:"不全包，关系不坏，拿到一个公平的分工。",opp:"有魅力、有点懒，很会把甩活说成夸你。",open:"Dude, you're the data guy. You should totally own the model. I'll handle the slides, deal?",hid:["He thinks it's fair because he really can't code","He's dodging work and testing whether you'll push back","He's busy with recruiting and will accept a split if you suggest one"],trap:"为了被喜欢答应下来，然后心里憋屈；或者冷冷一句“That's not fair.”",key:"收下夸奖，拒绝这个交易，给一个具体的分法。用幽默让拒绝不带火药味。",line:"Ha, nice try. I'll own the model, but you're cleaning the data with me. I'm not suffering alone. Deal?",rule:"拒绝三步：接住好话，说清楚不，给一个具体替代。"},
+{id:"d5b",d:5,tag:"场面话",lang:"zh",t:"饭桌上被长辈安排",set:"回国家宴，一位长辈当着全桌人说要帮你安排工作，全桌都看着你。",goal:"不顶撞、不答应、不冷场；让长辈有面子，让话题过去。",opp:"好面子的长辈，真心觉得是为你好，也想在桌上显示自己有门路。",open:"在美国读那个干嘛，回来考公多稳定。我认识人，可以帮你安排。",hid:["他主要是想在大家面前显示自己有人脉","他真心担心你的前途","他喝多了随口一说，明天就忘"],trap:"当场讲道理（“考公不适合我，因为……”）——当众驳长辈面子；或者满口答应——之后被追着问。",key:"先给面子（谢谢，抬高他），再用一句轻松话把话题带走，不做任何承诺。这里场面话就是正确答案，真心话私下再说。",line:"谢谢叔！有您这句话我心里就有底了。我先在美国把本事学扎实，真到那一天第一个找您。来，我以茶代酒敬您。",rule:"众人面前先给面子、不做承诺，真心话私下再说。"},
+{id:"d6a",d:6,tag:"救场",lang:"en",t:"Wrong answer, everyone looking",set:"课上你很自信地回答了一个问题。教授说不太对，有几个人小声笑了。",goal:"一句话翻篇，稳住地位，最好还能拿到一个笑声。",opp:"中立的教授，和一群如果你脸红就会记住这一刻的同学。",open:"Hmm, not quite. Anyone else?",hid:["Nobody really cares; they'll forget in five minutes unless you make it awkward","One classmate likes you more now because you dared to answer","The professor likes students who take risks"],trap:"脸红、解释自己“其实也算对”，或者后半节课再也不开口。",key:"轻描淡写一句，然后接着参与。能干的人出点小错反而更讨喜（出丑效应，Aronson 等，1966）。",line:"Okay, that was my practice answer.（笑一下，过一会儿再问一个好问题）",rule:"出错自嘲一句就翻篇，别解释。"},
+{id:"d6b",d:6,tag:"认错",lang:"en",t:"Twenty minutes late",set:"小组会你迟到了二十分钟（你的错，睡过了）。四个人已经在干活，组长有点不爽。",goal:"道歉一次、认下来、不显得不当回事，同时马上补上价值。",opp:"组长，有点恼火，在判断你靠不靠谱。",open:"Oh, hey. We already split the tasks.",hid:["The leader is annoyed but will forgive fast if you own it","The leader is checking whether you'll make excuses","The others don't care; only the leader does"],trap:"长篇解释（“The shuttle was late and my alarm…”），或者先开玩笑后道歉。",key:"顺序是：先认（短，不找借口），再自嘲，再马上补价值（主动领一个活）。",line:"Sorry, that's on me. No excuse. I'll take the task nobody wants as my punishment.",rule:"犯错的顺序：先认（短），再自嘲，马上补价值。"},
+{id:"d7a",d:7,tag:"记忆点",lang:"en",t:"30 seconds with a tired recruiter",set:"招聘会，一家量化或科技公司的展位。招聘官今天已经见了两百个学生，你大概有三十秒。",goal:"成为他记住的那一个；拿到他的名字和一个后续联系的方式。",opp:"累坏了的招聘官，已经听过一百遍“I'm passionate about data”。",open:"Hi! Tell me a little about yourself.（眼神有点放空）",hid:["They decide in ten seconds whether you're interesting","They're exhausted and will like anyone who makes it easy or makes them laugh","They only care whether you fit one of their open roles"],trap:"从头背简历（“I'm a first-year master's student in…”）。",key:"先承认他累（温度），再用一个具体又有点怪的点开头（记忆点），然后问一个关于他们岗位的问题，最后要名字和后续方式。",line:"You've probably heard 200 pitches today, so I'll keep it short: I build demand models for stores. Do you have roles where that kind of thing matters?",rule:"别背简历：先承认对方累，再用一个具体的怪点开头。"},
+{id:"d7b",d:7,tag:"约会",lang:"zh",t:"快聊死的配对",set:"Dating app上配对了一个人，聊了三轮，对方回得越来越短。",goal:"救活对话，两轮之内约出来见面。",opp:"对你有一点兴趣，但已经被一堆无聊开场磨没了耐心。",open:"哈哈是的",hid:["对方觉得聊得太平，在等你有点意思","对方同时在跟好几个人聊，你没有记忆点","对方不爱线上聊，只想线下见了再说"],trap:"继续问问题（“那你平时喜欢干嘛？”）——面试模式；或者发一大段证明自己有趣。",key:"打破模式（一句有点意思的自嘲或调侃），然后直接约：具体时间地点，轻松，给退路。线上聊得越久越容易死。",line:"好吧我承认，我们这段对话目前的精彩程度跟天气预报差不多。不如周六下午出来喝杯咖啡，我当面证明我其实挺有意思的？",rule:"线上聊天只为约线下：变冷时别追问，打破模式直接约。"},
+{id:"d8a",d:8,tag:"被调侃",lang:"en",t:"“You're always so serious”",set:"下课后几个人站着聊天。一个美国同学当着另外两个人的面，笑着说你。",goal:"把这句话变成一个笑点，抬高你的地位，不防御。",opp:"爱调侃的友好同学；调侃是他跟人拉近关系的方式，接得好他会更尊重你。",open:"Man, you're always so serious. Do you ever smile?",hid:["He's inviting you into the group's joking style","He's testing whether you can take a joke","He thinks you look intimidating and is curious about you"],trap:"辩解（“No, I smile a lot”）、冷眼看他，或者回一句太狠的。",key:"认下来再夸大，用装严肃来接——你那张严肃脸正好是道具。说完再真笑一下，反差就出来了。",line:"（面无表情）I smiled once in 2019. It was too much. I'm taking it slow.（然后笑）",rule:"被调侃就认下来再夸大，用他的梗加一层，别辩解。"},
+{id:"d8b",d:8,tag:"接梗",lang:"zh",t:"群里有人抖了个机灵",set:"二十人的同学群。有人发了一句吐槽作业截止时间的话，挺好笑，几个人回了“哈哈哈”。群里还有助教。",goal:"接一层，让发梗的人更好笑，你也被大家注意到，但不抢风头。",opp:"发梗的同学，有点人气，喜欢被捧。",open:"这个ddl的设计者一定没有朋友。",hid:["发梗的人希望有人接住，把气氛炒起来","助教也在群里，太过分会尴尬","大家都在等一个能把梗推到高潮的人"],trap:"发一句更狠的吐槽抢风头（还可能被助教看到）；或者只回“哈哈哈”。",key:"在他的设定上加一层（顺着“没有朋友”往下编），让他是主角、你是神助攻。吐槽对事不对人。",line:"不仅没有朋友，还给自己设了个提醒：记得让别人也没有朋友。",rule:"接梗不抢梗：顺着别人的设定加一层，他更好笑，你也被记住。"},
+{id:"d9a",d:9,tag:"被质疑",lang:"en",t:"“Logistics? That's not quant.”",set:"和一家量化公司的人面试或通话，他看着你的简历。",goal:"冷静接住质疑，把“弱点”变成卖点，不过度解释。",opp:"犀利、怀疑一切；喜欢自信的人，讨厌防御性的长篇解释。",open:"So your undergrad was logistics? That's… not really quant, right?",hid:["They're testing how you handle pressure, not your major","They really doubt your math","They're curious, because logistics needs forecasting"],trap:"长篇辩护（“Actually logistics has a lot of math, like optimization, and I also took…”）。解释越长，地位越低。",key:"先认一半（卸掉对方的劲），一句话翻转（保险就是用概率给风险定价），主动提出现场做题，然后闭嘴。强有力的一句之后的沉默就是力量。",line:"Fair, it's not a math degree. But logistics uses probability to estimate delays, which is why I ended up here. Happy to do a problem right now if you want.",rule:"被质疑：先认一半，一句话翻转，然后闭嘴。"},
+{id:"d9b",d:9,tag:"被看扁",lang:"zh",t:"当众被看扁",set:"聚会上，一个人半开玩笑地当着几个人说你。",goal:"一句话接住，让大家笑，不显得被冒犯，也不降低自己。",opp:"爱开玩笑的人，没恶意，但有点优越感。",open:"物流专业？那以后是不是要帮我们送快递啊，哈哈。",hid:["他没恶意，就是找个话题","他有点优越感，想在别人面前压你一头","他最近刚寄过东西"],trap:"认真解释物流专业学什么（很无聊）；或者冷脸、反过来损他的专业（攻击型）。",key:"顺着他的梗往夸张里走，同时把地位拿回来；说完马上给温度（问他一个问题），表示你不记仇。",line:"放心，熟人优先，不过只送到门口。……开玩笑的，你是做什么的？",rule:"被看扁时用调侃拿回地位，然后马上给温度。"},
+{id:"d10a",d:10,tag:"冷消息",lang:"en",t:"Cold DM to a senior quant",set:"LinkedIn上，一位不认识你的量化基金资深研究员。你只有一条加好友附言，300字符以内。",goal:"让他回复，最好约到15分钟通话。",opp:"每个月收到五十条这种消息；泛泛的一律不回；只回具体、对方成本低的请求。",open:"（你先写。他是在两个会之间看到通知的。）",hid:["They only reply if the answer takes under a minute","They like people who show they actually read their work","They hate “pick your brain” and referral asks in a first message"],trap:"“Hi, I'm very interested in your company. Could you refer me?”或者“Can I pick your brain?”",key:"一个具体的钩子（他的文章、演讲或项目）、一个一分钟能答完的小问题、一个可以说不的小请求。用“说不也没关系”的问法降低压力。",line:"Hi Sarah, I read your talk on supply chain risk. Quick question: do quant teams use demand model output directly, or only as features? Would it be crazy to ask for 10 minutes sometime? Totally fine if not.",rule:"冷消息：一个具体钩子、一个一分钟能答的问题、一个能说不的小请求。"},
+{id:"d10b",d:10,tag:"被拒",lang:"en",t:"“I can't refer you, sorry.”",set:"一次聊得不错的通话之后，你请对方内推。他礼貌地回了。",goal:"保住关系，把这个“不”换成另一个“是”。",opp:"对你印象不错，但有不推的理由。",open:"Sorry, I can't really refer people I don't know well. Company policy, you know.",hid:["It's a soft excuse; they're not sure you're strong enough yet","It really is their company's policy","They'd do something smaller, like an intro or resume feedback, if you asked"],trap:"继续推（“It's just a referral, it won't cost you anything”），或者从此消失。",key:"马上接受这个不（让他有安全感），再提一个更小、他能答应的请求。请人帮个小忙会让他更喜欢你。之后有进展要回告他。",line:"Totally understand, thanks for being straight with me. Would you be open to looking at my resume and telling me the one thing you'd change? I'll keep you posted on how it goes.",rule:"被拒后马上接受，再提一个更小的请求：小的“是”会滚成大的“是”。"},
+{id:"d11a",d:11,tag:"进圈子",lang:"en",t:"Three people mid-laugh",set:"研究生派对，你一个人都不认识。三个人站成一圈，正笑着聊什么。",goal:"自然地加入，三分钟内成为这个圈子的一部分。",opp:"三个已经互相认识的友好学生；只要你不抢话题，他们愿意带你。",open:"…and then he just walked out of the exam!（三个人大笑）",hid:["They're open to new people but annoyed by anyone who changes the topic","One of them is new too and will be relieved to see you","They're talking about a professor you also have"],trap:"插进去说“Hi, I'm…”然后开自己的话题；或者在边上站五分钟不说话。",key:"站近，跟着笑，等一个停顿，接他们的话题（一个反应或一个问题），最后才顺便介绍自己。",line:"（停顿时）Wait, he walked out of the exam? Which class was this?（聊几句后）I'm xx, by the way.",rule:"进圈子：先当观众，等停顿，接他们的话题，最后才自我介绍。"},
+{id:"d11b",d:11,tag:"话事人",lang:"zh",t:"桌上的话事人",set:"中国学生聚会。一位学长一直在讲他的实习经历，大家捧着听。你想被注意到，又不想抢他风头。",goal:"让话事人喜欢你，同时让桌上其他人也记住你。",opp:"学长，爱当中心，对捧他的人很大方，对抢话的人会冷处理。",open:"……所以我当时就直接跟VP说，这个模型有问题。",hid:["他在等一个懂行的人问一个让他接着发挥的好问题","他其实有点心虚，怕被问穿","桌上有人已经听腻了，在等有人换话题"],trap:"抢着讲自己更牛的经历；或者一直沉默当背景板。",key:"先问一个让他显得更厉害的懂行问题，他会把你当自己人；再在合适的时候把话题递给桌上沉默的人。你就成了桌上的连接者。",line:"那VP什么反应？我挺好奇你们那边一个模型能不能上线是谁说了算。（过一会儿转向一个没说话的人）你们组也这样吗？",rule:"让强者显得更强，让沉默的人被看见，你就是桌上最重要的人。"},
+{id:"d12a",d:12,tag:"递台阶",lang:"en",t:"Wrong number in front of the professor",set:"小组展示，教授在场。你的组员报了一个你知道错了的数字（差了十倍），教授皱起眉头。",goal:"把数字改对，同时不让组员显得蠢。",opp:"犀利的教授，加一个紧张的组员。",open:"Professor: That seems really high. Where does that number come from?",hid:["Your teammate already senses the mistake and is panicking","The professor is testing whether the team understands its own data","Your teammate will be very loyal to you if you save him"],trap:"“Actually, that's wrong, it should be…”——对了但很伤人；或者一声不吭。",key:"用“我们”把错认下来，给他一个台阶，用问句把正确数字递给他说。",line:"I think that's our mistake on the slide. We changed the units late last night. It should be about 1.2 million, right?（看向组员，让他确认）",rule:"替人纠错：用“我们”认下来，用问句把正确答案递给他说。"},
+{id:"d12b",d:12,tag:"说真话",lang:"zh",t:"“应该还行吧？”",set:"一位帮过你的学长把他改好的简历发给你，问你意见。问题很多：写的全是职责，没有一条结果。",goal:"说真话，让他真的去改，又不伤他面子、不伤关系。",opp:"有自尊心，嘴上说随便提，其实希望被肯定。",open:"帮我看看，应该还行吧？你随便提。",hid:["他知道有问题，想要具体建议","他只想听夸奖，提多了会不爽","他明天就要投，没时间大改"],trap:"列十条问题（他会防御）；或者说“挺好的”（害了他）。",key:"先具体夸一个真优点，只提一个最大的问题，附上一条示范，再问他的时间（把选择权给他）。",line:"整体结构很清楚，经历也硬。有一个点改完能涨很多：现在写的都是职责，改成结果会狠很多，比如第二条可以写成“做了xx，让xx提升了xx%”。你什么时候投？来得及的话我帮你一起改两条。",rule:"说难听的真话：先夸一个具体的点，只提一个最大问题，附上示范。"},
+{id:"d13a",d:13,tag:"闲聊",lang:"en",t:"“How was your Thanksgiving?”",set:"感恩节后的周一。一个同学问你。你其实一个人在家干了四天活。",goal:"让这段闲聊有意思、接得下去，不显得可怜也不显得无聊。",opp:"友好的美国同学，期待一个三句话的回答和一个反问。",open:"Hey! How was your Thanksgiving?",hid:["They're just being polite; a fun answer will make them remember you","They're dying to tell you about their crazy family dinner","They're curious how international students spend the holiday"],trap:"“It was fine.”（死）或者“I was alone, kind of sad.”（太沉重）",key:"把无聊的事实加一点夸张，变成一个小故事；说完马上把球传回去，问一个具体的问题。",line:"Very productive. I spent four days with my laptop and a bag of frozen dumplings. What about you, did your family survive dinner?",rule:"无聊的事实加一点夸张就是故事，说完马上把球传回去。"},
+{id:"d13b",d:13,tag:"没听清",lang:"en",t:"You didn't catch the question",set:"习题课上，助教（印度口音，语速很快）点你回答问题。你大概只听懂了四成。",goal:"让他把问题再说一遍，你不显得跟不上，也不让他觉得是自己口音的问题。",opp:"热心但赶时间的助教，对别人听不懂他有点敏感。",open:"So-if-you-take-the-variance-of-the-residuals-what-would-you-expect-to-see-here?",hid:["The TA is happy to repeat if you ask specifically","Saying anything about his accent would hurt him","The TA respects students who repeat back what they heard"],trap:"装懂，回答了另一个问题；或者说“Sorry, I can't understand you.”",key:"复述你听到的那一半，再问剩下的半句。这样显得你在认真听，问题落在“那一句”上，不落在人身上。",line:"Sorry, the variance of the residuals, and then what should we expect? Could you say the last part again?",rule:"没听清就复述听到的半句，再问剩下的半句。"},
+{id:"d14a",d:14,tag:"走神",lang:"en",t:"Losing them in ten seconds",set:"行业交流活动。你刚自我介绍完，对方的眼睛已经在看你身后的人。",goal:"一句话把他拉回来，或者体面地先走——两种都算赢。",opp:"职业中期的从业者，想认识资深的人，觉得学生价值低。",open:"Oh nice, a student. Cool.（目光越过你的肩膀）",hid:["He's looking for someone specific and will leave anyway","He'll re-engage if you say something surprising or useful to him","He respects people who don't chase"],trap:"语速加快、开始列成就，追着他的注意力跑。",key:"要么一句跟他有关、对他有用的话，要么干净利落地先走。不追就是高地位。",line:"Looks like you're hunting for someone. Who are you trying to find? I might know them.（或者）I'll let you go find them. Nice meeting you.",rule:"对方走神时别追：一句跟他有关的话拉回来，或者体面先走。"},
+{id:"d14b",d:14,tag:"约会",lang:"zh",t:"迟到二十分钟还很冷淡",set:"第一次线下约会。对方迟到二十分钟，坐下后一直看手机，回答很短。",goal:"稳住地位（不讨好、不生气），测出对方是累了还是没兴趣，再决定继续还是体面结束。",opp:"今天状态不好，或者对你没感觉。",open:"不好意思啊，路上堵。（低头看手机）",hid:["对方今天真的累或者有事，状态很差","对方见面后觉得没感觉，在应付","对方其实很紧张，用看手机掩饰"],trap:"拼命找话题讨好（掉价）；或者阴阳怪气“没事，我也刚到”。",key:"带着笑点破一次（不带怨气），给对方一个重启的机会。观察十分钟，还没改善就体面收尾。点破是高地位，忍着是低地位。",line:"没事，这二十分钟我准备了三个话题，看你配得上哪个。……不过你今天看起来挺累的，要不要换个轻松点的地方？",rule:"被怠慢时带笑点破一次，给一次重启机会；不改善就体面离场。"},
+{id:"d15a",d:15,tag:"当众否定",lang:"en",t:"“That doesn't make sense.”",set:"五人组会，你提了一个方案。一个很自信的组员当着大家的面打断你。",goal:"稳住，给你的方案争取到公平的讨论，不开战。",opp:"自信、有点傲，想被当成组里最聪明的人。",open:"Sorry, but that doesn't really make sense. We don't have time for that.",hid:["He didn't understand your idea and is covering it","He wants his own approach picked","The others like your idea but won't speak first"],trap:"防御，越解释越大声；或者马上认怂。",key:"停一秒，问一个让他自己解释的问题（哪部分说不通？），一句话重述方案，然后让其他人表态——其他人可能支持你。冷静就是地位。",line:"（停一秒）Which part doesn't make sense? Short version: we test it on one week of data first. If it fails, we drop it. What do you guys think?",rule:"被当众否定：停一秒，问哪部分，一句话重述，让别人表态。"},
+{id:"d15b",d:15,tag:"两面派",lang:"zh",t:"背后捅刀，当面笑脸",set:"你从朋友那儿听说，某个同学在背后说你“装”“情商低”。今天他在走廊里看到你，特别热情。",goal:"不撕破脸，也不被当傻子；让他知道你不好惹，又不让别人觉得你小心眼。",opp:"两面派，嘴甜，喜欢在不同的人之间拱火。",open:"哎！好久不见啊！最近忙啥呢？",hid:["他不知道你已经听说了","他知道你听说了，在试探你","他是嫉妒你，背后说说发泄一下"],trap:"当场质问（没有证据，还暴露了传话的朋友）；或者跟他一样热情（以后继续被踩）。",key:"礼貌正常，但温度降一档：简短、微笑、不聊私事，减少他能拿到的信息；不暴露传话的人。他继续越界，再私下一对一，冷静点到为止。",line:"还行，瞎忙。你呢？（简短微笑，找个理由先走）",rule:"对两面派：礼貌但降一档温度，不给信息，不暴露消息来源。"},
+{id:"d16a",d:16,tag:"抢功",lang:"en",t:"He took credit for your work",set:"当着教授的面，组员说模型是他做的——其实是你做的。教授夸了一句，然后问了个问题。",goal:"把功劳拿回来，但不显得小气，不当众起冲突。",opp:"爱揽功的组员，加一个很忙的教授。",open:"Professor: Great work on the model. Who should I talk to if I have questions about it?",hid:["The teammate always exaggerates and doesn't think it's a big deal","The teammate wants a recommendation letter from this professor","The professor already suspects who did what"],trap:"当众说“Actually, I built it.”；或者一声不吭，回去生闷气。",key:"用只有做的人才知道的细节回答教授的问题，自然显示出谁是作者；用we，不指控。事后再私下处理这个人。",line:"Happy to take questions. I wrote the feature pipeline, so I can walk you through why we picked these variables.",rule:"被抢功不当众争：用只有做的人才知道的细节说话，私下再处理人。"},
+{id:"d16b",d:16,tag:"甩锅",lang:"zh",t:"领导把锅甩给你",set:"实习中，项目出了错。部门会上领导点了你的名。其实是领导临时改了数据口径，没通知你。",goal:"保住自己，又不让领导当众下不来台。",opp:"好面子、压力大的领导，需要一个替罪羊，但也不想得罪干活的人。",open:"这个数据是xx负责的，出了问题。你说说怎么回事。",hid:["领导知道是自己的问题，需要你当众扛一下","领导真忘了自己改过口径","领导在看你会不会当众顶他"],trap:"当众说“是您改了口径”——赢了道理，输了前途；或者全盘认下——以后什么锅都是你的。",key:"当众：不辩解，只说修复方案，加一句中性的时间线（口径调整后没同步），不点名但留下记录。会后私下：带着记录找领导，给他台阶，让他欠你一个人情。",line:"（会上）口径调整之后这块没有及时同步，是流程上的问题，我今天下班前出修正版。（会后私下）领导，那个数我已经修好了。以后口径有调整您跟我说一声，我这边第一时间同步。",rule:"当众先替领导扛，私下让他知道你扛了。"},
+{id:"d17a",d:17,tag:"权力场",lang:"en",t:"Two strong people, two plans",set:"小组要定方案。组长想要简单稳妥的，一个很强的组员想上花哨的机器学习，你更想要第三种。明天投票。",goal:"让你的方案通过，或者至少决定最终方案的形状，不树敌。",opp:"组长（拍板的人，怕风险）加强势组员（要面子，想展示技术）。",open:"Team lead: We need to decide by tomorrow. Honestly, I just want something that works.",hid:["The lead decides; the strong teammate only wants his skills to be seen","The lead is more afraid of a bad grade than anything else","The strong teammate would support you if your plan has a part for him"],trap:"在群里摆道理论证你的方案最好，无视每个人的利益。",key:"先画利益图：组长要低风险，强组员要被看见。会前私下分别聊，把方案改成两个人都得到想要的（先做稳的基线，再加一块让强组员主刀的机器学习）。让组长觉得是他拍的板。",line:"（对组长）What if we do a simple baseline first, so the grade is safe, and add one ML part if we have time? That way we can't really fail.（对强组员）If we do it this way, you'd own the ML part. That's the part the professor will remember.",rule:"想让方案通过：先摸清拍板的人怕什么、关键人要什么，把方案改成满足他们。"},
+{id:"d17b",d:17,tag:"见大佬",lang:"zh",t:"学长带你见大佬",set:"学长带你去一个饭局。主位是一位量化基金合伙人，桌上八个人，大多比你资深。你有一次被点名的机会。",goal:"让大佬记住你，不显得急、不冒失，也不抢学长的风头。",opp:"见过太多想要东西的年轻人；喜欢有趣、有分寸、手里有一样真东西的人。",open:"这位小朋友是做什么的？",hid:["大佬只给你十秒，看你有没有记忆点","大佬喜欢能接他话的人，不喜欢背简历的人","学长希望你给他长脸，不希望你越过他直接要资源"],trap:"背简历；当场要联系方式或要实习；或者紧张得只说“我是学生”。",key:"一句身份，一个带点幽默的记忆点，然后把话题递回大佬（问一个让他能发挥的问题），顺手给学长面子。联系方式饭后通过学长要。",line:"我是图书馆的志愿者，做了个排队模型，结果预测最准的是自己的午休时间。冒昧问一句，您当年是怎么判断一个策略值不值得接着做的？",rule:"见大佬：一句身份、一个记忆点、一个让他发挥的问题；资源饭后找引荐人要。"},
+{id:"d18a",d:18,tag:"修复",lang:"zh",t:"你的吐槽被截图了",set:"昨天你在一个小群里吐槽某同学做事拖后腿。今天发现截图传到了他手里。他私聊你。",goal:"修复关系、止住名声的损失，不显得怂，也不撒谎。",opp:"当事人，又受伤又生气，在看你是道歉还是狡辩。",open:"听说你对我很有意见？",hid:["他更在意被公开说，而不是说的内容","他自己也知道拖了后腿，只是面子挂不住","他想要一个真诚的道歉，然后就能翻篇"],trap:"否认或者狡辩（“我不是那个意思”）；或者反过来指责他确实拖后腿。",key:"对“在背后说”这件事道歉（具体，不加“但是”），对“事情本身”另开一个当面的、建设性的对话。不追究是谁截的图。",line:"在群里那样说你是我不对，有意见应该当面跟你讲，这个我道歉。你愿意的话，我们找个时间聊聊分工，我也想听听你那边的情况。",rule:"道歉只道歉，不加“但是”；问题另开一次当面谈。"},
+{id:"d18b",d:18,tag:"修复",lang:"zh",t:"发完火，对方两天没理你",set:"前天你因为一件小事对一个好朋友发了火，话说重了。对方已经两天没回你。",goal:"修复关系，不卑微，也不假装没事。",opp:"好朋友，觉得被伤到了，在等你先低头，但也不想被逼着原谅。",open:"（对话框里最后一条，是你两天前发的那句气话）",hid:["对方在等一个真诚的道歉","对方觉得你经常这样，在考虑要不要保持距离","对方其实已经消气了，只是拉不下脸先说话"],trap:"发个表情包假装没事；或者长篇大论解释当时为什么生气。",key:"先低头，认具体的那句话（不是“如果让你不舒服了”），说清你在乎这段关系，不要求对方马上回。给对方回应的空间，就是给他台阶。",line:"前天那句话是我说重了，不该那样对你，抱歉。你不用急着回我，就是想让你知道，我很在乎你这个朋友。",rule:"修复关系：认具体那句话，说清在乎，不逼对方马上原谅。"},
+{id:"d19a",d:19,tag:"约会",lang:"zh",t:"“最近有点忙诶”",set:"第一次约会感觉还不错。你约第二次，对方这样回。",goal:"一条消息同时应对“真忙”和“委婉拒绝”，并从回复里分辨出是哪一种。",opp:"对你印象中等偏好，但还不确定。",open:"最近有点忙诶",hid:["真忙，有兴趣，需要一个更轻松的选项","在委婉拒绝","在观望，看你会不会追得很紧"],trap:"连环追问“那你什么时候有空？下周呢？”；或者酸一句“好吧，那算了”。",key:"跟内推那题同一个结构：降成本（一个轻松具体的选项），给退路（把球交给对方）。有兴趣的人会接住或者主动给时间；没下文就停，不追第二次。“最近忙”后面没跟替代时间，偏向委婉拒绝。",line:"理解，期末都要命。等你忙完有空了喊我，我请你喝上次你说想去的那家。",rule:"“忙”后面没跟替代时间多半是婉拒：给轻松选项，把球交出去，然后停。"},
+{id:"d19b",d:19,tag:"被拒",lang:"zh",t:"“我觉得我们做朋友更好”",set:"你和一个人暧昧了一个月，你明确表达了想更进一步。",goal:"体面接住，保住尊严和地位，不纠缠，不攻击。",opp:"有点愧疚，担心你难过或者纠缠。",open:"你人真的很好，但我觉得我们做朋友更好。",hid:["对方确实没感觉，“做朋友”是客气","对方有感觉，但有顾虑（时机、距离）","对方在看你的反应，反应好会重新评估"],trap:"追问为什么、列举自己的付出、问“那我们还能像以前一样吗”；或者负气回“行，祝你幸福”。",key:"谢谢坦诚，接受，一句轻松的话，然后自己先离场。不要立刻装成“朋友”，给自己留空间。不管是哪种情况，体面都是最优解。",line:"谢谢你跟我说清楚，比让我猜好多了。我没事，这段时间跟你聊天挺开心的。先这样，好好考试。",rule:"被拒绝时体面就是最优解：谢谢坦诚、接受、先离场，不问为什么。"},
+{id:"d20a",d:20,tag:"站队",lang:"zh",t:"两个朋友都要你站队",set:"A和B都是你的朋友，他们闹翻了。A先来找你吐槽B。",goal:"不站队，两边都不失去，也不被当成墙头草。",opp:"A，情绪激动，想要你的支持。",open:"你说B是不是太过分了？你评评理。",hid:["A只是需要被听见，不是真要你判决","A在拉同盟，想孤立B","A自己也有错，心里清楚"],trap:"附和“对，B太过分了”（这话会传到B那里）；或者讲道理“你也有问题”（A会觉得你不站他）。",key:"共情情绪，不共情立场：说出他的感受，不评价B，不传话。他逼你表态，就明确说你不当裁判，但你在乎他。",line:"听起来这事让你挺委屈的。你们俩我都在乎，我不当裁判，但你想吐槽我随时在。",rule:"别人吵架找你站队：共情情绪，不评判人，不传话。"},
+{id:"d20b",d:20,tag:"夹缝",lang:"zh",t:"两个互相不对付的贵人",set:"你在同一家公司认识了两位校友：X帮你改过简历，Y愿意内推你。你听说他们俩关系很差。X突然问你。",goal:"两边都不得罪，两边的资源都保住，不卷进他们的矛盾。",opp:"X，敏感，消息灵通，在意你是不是“他的人”。",open:"对了，你还认识我们公司的谁吗？",hid:["X已经知道你跟Y联系过，在试探你诚不诚实","X只是随口一问","X想通过你打听Y的动向"],trap:"撒谎说不认识别人（被拆穿就全输）；或者主动聊Y、转述Y说过的话。",key:"诚实但简短（也跟Y聊过），不评价、不转述任何一方的话，再把话题转回X能帮你的地方，让X觉得他的帮助被珍视。可以模糊，不可以撒谎。",line:"也跟Y聊过一次。不过简历这块真的多亏您，改完以后回复率高了很多。我还想请教您面试的事。",rule:"夹在两个不和的人中间：诚实、简短、不转述、不评价。"},
+{id:"d21a",d:21,tag:"压力面",lang:"en",t:"“I'm not convinced.”",set:"终面。面试官很冷，打断了你两次。你讲完项目后他这样说。",goal:"稳住，把面试拉回来，证明你扛得住压力——这本身就是考点。",opp:"资深面试官，故意冷着脸看你怎么扛压。",open:"Hmm. I'm not convinced. Why should I believe this model works out of sample?",hid:["It's a stress test; the coldness is fake and he wants calm reasoning","He found a real weakness and wants you to admit it","He's tired and testing whether you get defensive"],trap:"防御性地长篇解释；或者直接认怂（“You're right, it probably doesn't.”）。",key:"认合理的那部分，给最硬的一条证据，承认真实的局限，说你会怎么验证。冷静、具体、诚实，就是压力下的高地位。",line:"Fair question. I tested it on 2024 data the model never saw, and it held up. But that's only one year, so I wouldn't fully trust it yet. With more time, I'd test it across different seasons first.",rule:"压力面：认合理部分，给最硬证据，承认局限，说怎么验证。"},
+{id:"d21b",d:21,tag:"当众被损",lang:"zh",t:"全桌都在笑你",set:"十人饭局，有人突然拿你开了个玩笑，全桌大笑，都看着你。",goal:"三秒内接住，把笑声转到你这边，不翻脸，最后你比他更有地位。",opp:"爱当众开别人玩笑的人，享受当焦点；你翻脸，他就赢了。",open:"他啊，学霸，就是情商为负，哈哈哈。",hid:["他只是在活跃气氛，没恶意","他在当众压你一头","全桌其实觉得这玩笑有点过，在等着看你怎么接"],trap:"脸色一变，认真反驳“我情商不低”——等于坐实了；或者反击太狠，全桌尴尬。",key:"认下来，夸大，加一个反转，最后给他一个台阶（敬他或夸他一句）。全场最大度的人赢。",line:"没办法，脑子内存有限，全分给智商了。来，我以茶代酒敬你，情商这块以后跟你学。",rule:"当众被损：认下来、夸大、反转，最后给对方台阶。"}
+];
+
+const DT=["读信号与跟进","第一印象与开口","追问与回扣","开口求人","拒绝","出错救场","第一周考核","调侃与接梗","被质疑时稳住地位","冷启动求人","群体场","递台阶与说真话","英文闲聊和没听清","第二周考核","敌意场","抢功与甩锅","权力场","修复关系","暧昧与被拒","夹缝与站队","终极连环"];
+const PH=[
+{name:"底盘",desc:"读信号、给温度、敢开口、轻幽默。对手默认比现实难一档，先把动作做对。"},
+{name:"武器",desc:"调侃和接梗、被质疑时的地位、冷启动求人、群体场、英文场。"},
+{name:"高压冗余",desc:"敌意场、权力场、修复、暧昧和被拒、连环压力。对手默认高压，读秒只有30秒。"},
+{name:"维护期",desc:"每天两题高压对练、三次实战、一次复盘，卡组照背。新题开始按你的复盘出。"}];
+const BEL=[
+{id:"b1",t:"别人没你以为的那么注意你",ev:"聚光灯效应（Gilovich 等，2000）：学生穿着一件尴尬的T恤走进一屋子同学中间，以为约一半人注意到了，实际只有约四分之一。",act:"开口、出错、被拒的面子成本，按你直觉的一半算。"},
+{id:"b2",t:"聊完以后，对方比你以为的更喜欢你",ev:"喜欢差距（Boothby 等，2018）：陌生人聊完天，双方都低估了对方对自己的好感。",act:"别凭“刚才好像有点尴尬”决定要不要再联系。"},
+{id:"b3",t:"开口求人，答应的人比你想的多",ev:"Flynn 和 Lake（2008）：人们最多会把别人答应请求的可能性低估一半；预计要问的人数，比实际需要的多出约五成。",act:"你脑子里估的拒绝率，要往下打折。"},
+{id:"b4",t:"请教让你显得更能干，不是更弱",ev:"Brooks、Gino、Schweitzer（2015）：向人请教会提高对方对你能力的评价，问题越具体、越难，效果越明显。",act:"先请教，再提要求。请教不用道歉。"},
+{id:"b5",t:"多问，尤其追问，会让人更喜欢你",ev:"Huang 等（2017）：聊天时问题问得多的人更讨喜，效果主要来自追问。",act:"每次聊天至少追问三次。"},
+{id:"b6",t:"能干的人出点小错，反而更讨喜",ev:"出丑效应（Aronson 等，1966）：能力强的人洒了咖啡，别人更喜欢他；能力一般的人洒了，只会更减分。",act:"你有底子，小错自嘲一句就翻篇，不用解释。"},
+{id:"b7",t:"第一印象先看温暖，后看能力",ev:"Fiske、Cuddy、Glick（2007）：人判断别人主要看两条，温暖和能力；温暖先被判断，分量也更重。",act:"你的气场和能力已经够了，前三秒先给温度。"},
+{id:"b8",t:"跟陌生人聊天，比你预想的愉快",ev:"Epley 和 Schroeder（2014）：通勤的人预测跟陌生人说话会很别扭，实际聊完比自己待着更开心。",act:"不想开口时，那是一个预测错误，不是事实。"},
+{id:"b9",t:"蔑视是关系的头号杀手",ev:"Gottman 对伴侣冲突的研究：蔑视（翻白眼、讥讽、居高临下）是最能预测关系破裂的信号。",act:"可以不同意，不可以看不起。"},
+{id:"b10",t:"一起笑的幽默加分，挖苦人的幽默减分",ev:"Martin 等（2003）：亲和型幽默和良好的人际关系正相关；攻击型幽默（讽刺、贬低别人）伤关系。",act:"调侃情境、调侃自己，少调侃人。"},
+{id:"b11",t:"“如果……就……”能把知道变成做到",ev:"Gollwitzer 和 Sheeran（2006）：94项研究的元分析，事先写好“遇到X就做Y”，目标完成率明显提高，效应量约0.65。",act:"预案要背到脱口而出，这就是卡组的用处。"},
+{id:"b12",t:"说出对方的情绪，能让他冷静下来",ev:"Lieberman 等（2007）：给情绪命名会降低大脑杏仁核的反应。",act:"对方激动时，先说“听起来你挺委屈的”，再谈事。"}];
+const IFT=[
+{id:"i1",if:"想开口但犹豫",then:"3秒内说出第一句。第一句提前背好，比如“问你一下……”"},
+{id:"i2",if:"有人说了蠢话",then:"先问“你是怎么想到的？”，不评价。"},
+{id:"i3",if:"冷场了",then:"说一句现场观察，再接一个开放问题。"},
+{id:"i4",if:"被当众否定",then:"停一秒，问“哪部分？”，一句话重述，让别人表态。"},
+{id:"i5",if:"被拒绝",then:"说“没事，谢谢你直说”，然后提一个更小的请求，或者体面地走。"},
+{id:"i6",if:"对方在讲他自己的事",then:"追问一个细节，不接自己的故事。"},
+{id:"i7",if:"我火上来了",then:"先说“我想想”，晚十秒再回；消息隔一小时再发。"},
+{id:"i8",if:"见到上次聊过的人",then:"先报名字，再回扣一个他说过的细节。"},
+{id:"i9",if:"别人开了个玩笑",then:"先笑，再接一层，不抢。"},
+{id:"i10",if:"要拒绝",then:"先接住对方的需求，再说清楚“不”，再给一个替代。"},
+{id:"i11",if:"要求人",then:"先请教后要求；请求小到对方两分钟能做完，并给退路。"},
+{id:"i12",if:"我犯了个小错",then:"自己先笑，轻描淡写一句带过，接着做事。"},
+{id:"i13",if:"有人夸我",then:"说“谢谢”，不否认，不急着夸回去。"},
+{id:"i14",if:"要加入一群人",then:"先站近当观众，等停顿，接他们的话题。"},
+{id:"i15",if:"想结束对话",then:"给一个真实理由，回扣一句刚才聊的，约下次。"},
+{id:"i16",if:"对方不回消息",then:"过几天跟进一次，降成本、给退路；第二次还不回就停。"},
+{id:"i17",if:"我想证明自己",then:"闭嘴，问对方一个问题。"},
+{id:"i18",if:"对方情绪低落",then:"不开玩笑，不给建议，先说出他的情绪。"}];
+const HUM=[
+{id:"h1",n:"轻描淡写",how:"把大事说小。",zh:"“迟到四十分钟——稍微晚了一点。”",en:"“So… that went well.”",use:"自己出错、迟到、出糗",no:"别人真的受了伤或吃了亏"},
+{id:"h2",n:"装严肃",how:"面无表情地说一句荒谬的话。你的气场和严肃脸是现成道具，反差越大越好笑。",zh:"“我不是熬夜，我只是比较珍惜夜晚。”",en:"“I take naps very seriously.”",use:"被说太严肃、需要破冰的时候",no:"对方正在气头上"},
+{id:"h3",n:"夸张",how:"把小事说成灾难，或者把小成就说成伟业。",zh:"“这作业做完，我寿命少了三年。”",en:"“This homework took five years off my life.”",use:"吐槽作业、天气、排队这种大家共有的小痛苦",no:"拿别人真实的痛苦夸张"},
+{id:"h4",n:"回扣",how:"提起刚才或上次聊过的一个梗或细节。最强的一招：同时证明你在听（温度）和你有趣。",zh:"“这次又是‘练习版答案’？”",en:"“Is this another frozen-dumpling situation?”",use:"第二次见面、聊天的后半段",no:"新加入的人听不懂的时候"},
+{id:"h5",n:"三段式",how:"前两个正常，第三个出格。",zh:"“我的期末计划：复习，复习，重新做人。”",en:"“I need three things: coffee, sleep, and a new personality.”",use:"自我介绍、列计划、回答“最近怎么样”",no:"正式汇报"},
+{id:"h6",n:"高位自嘲",how:"拿无关痛痒的小缺点开刀，不拿核心能力开刀。你的英语口语就是好素材。",zh:"“我数学还行，就是算不清自己还剩多少钱。”",en:"“My English is fine. My English jokes are still in beta.”",use:"降低距离感、化解别人对你的敬畏",no:"面试里自嘲你的专业能力"},
+{id:"h7",n:"调侃",how:"调侃对方得意的东西，不碰他在意的短板；调侃完马上给一点温度。",zh:"“你这PPT做得，我怀疑你偷偷请了设计师。”",en:"“Okay, you clearly practiced that.”",use:"已经有点熟的人",no:"长相、口音、身材、家境；刚认识的人"},
+{id:"h8",n:"接梗",how:"别人开了玩笑，你在他的设定上加一层，让他更好笑。让别人觉得自己有趣，比你自己有趣更有魅力。",zh:"A：“这门课应该违法。”你：“关键是我们还交了学费当共犯。”",en:"A: “This class should be illegal.” You: “And we paid to be here.”",use:"群聊、饭局、几个人闲聊",no:"抢别人的笑点、比谁更好笑"},
+{id:"h9",n:"点破尴尬",how:"冷场或出糗时，第一个把尴尬说出来，尴尬马上就没了。",zh:"“好，现在空气安静得有点贵。”",en:"“Well, this is awkward. Anyway—”",use:"冷场、说错话、撞上尴尬话题",no:"别人正在难过"},
+{id:"h10",n:"反差",how:"外表不好惹，说一句很怂、很软的话。",zh:"“别看我这样，我连外卖小哥都不敢催。”",en:"“I look scary, but I'm actually afraid of geese.”",use:"别人觉得你不好接近的时候",no:"严肃的工作场合"}];
+const HRED="不拿别人改不了的东西开玩笑（长相、口音、身材、家庭）；不往下打，不拿比你弱势的人开刀；对方情绪低时不开玩笑；笑点不要多过内容；别人的笑点不要抢。";
+const ENL=[
+{id:"e1",cue:"没听清对方的话",en:"Sorry, could you say the last part again?"},
+{id:"e2",cue:"抓住对方一个词追问",en:"Wait, what do you mean by “…”?"},
+{id:"e3",cue:"想插话或者提不同意见",en:"Good point. Can I add one thing?"},
+{id:"e4",cue:"要说一句真心话",en:"Honestly? …"},
+{id:"e5",cue:"体面地结束对话",en:"I'm gonna grab a drink. Great talking to you!"},
+{id:"e6",cue:"加入一群人",en:"Mind if I join? You guys look like you're having more fun."},
+{id:"e7",cue:"拿自己的口语自嘲",en:"My English is fine. My jokes are still in beta."},
+{id:"e8",cue:"出了个小错",en:"So… that went well."},
+{id:"e9",cue:"被质疑，先接住",en:"Fair question."},
+{id:"e10",cue:"抛一个开放问题",en:"What's been the best part of it so far?"},
+{id:"e11",cue:"被拒绝以后",en:"No worries at all. Thanks for being straight with me."},
+{id:"e12",cue:"提一个能被拒的小请求",en:"Would it be crazy to ask for ten minutes sometime?"},
+{id:"e13",cue:"需要时间想（停顿就是地位）",en:"Let me think about that for a second."},
+{id:"e14",cue:"调侃式地夸人",en:"Okay, you clearly practiced that."}];
+const CONV=[
+{a:"首次见面",r:"开场尴尬",c:"长篇自我介绍容易让人接不上话",m:"从对方刚提到的具体话题问起",d:"先听再问"},
+{a:"表达分歧",r:"话题跑偏",c:"容易变成人身评价",m:"复述对方的担心，再提出可验证的选项",d:"一起定下一步"}
+
+
+
+
+
+];
+const POW=[
+{t:"先画三张图",d:"谁拍板，谁能影响拍板的人，谁被冷落。被冷落的人最容易变成你的盟友。"},
+{t:"立场不等于利益",d:"对方嘴上要的是立场，背后要的是利益。满足他的利益，立场可以让。"},
+{t:"人情账",d:"先给后要；小恩及时谢；帮过你的人要回告结果，这是最被低估的一步。"},
+{t:"别抢上级的光",d:"上级面前的高光分他一半（“多亏您那个思路”）。你要的是他记住你，不是全场看到你压过他。"},
+{t:"让他觉得是自己的主意",d:"用问题引导（“如果我们先……会不会更稳？”），不用结论压人。"},
+{t:"先让对方亮底",d:"多听少说。人说得越多，暴露的利益越多。"},
+{t:"当众给面子，私下讲道理",d:"中国场合尤其如此。当众赢了道理，常常输了人。"},
+{t:"名声是复利",d:"重复博弈里不做一次性收割。你会在同一个圈子里待很多年。"}];
+const PRED="红线：不骗，不利用别人的弱点，不装亲密去套好处，不用打压别人自信的手段。这不是道德说教：在重复博弈里，这些手段一旦被识破，名声的损失没有上限，单次的收益却有限——正好属于“下行无限、上行有限”的事。";
+const LAD=[
+{n:"流程外的一句话",ms:["点单时问店员“你自己最爱哪个？”，然后就点那个","夸店员或服务员一个具体的点（推荐、手速、搭配），不夸长相","结账时开一句轻描淡写的小玩笑"]},
+{n:"跟陌生人搭一句",ms:["课前跟旁边没说过话的同学说一句，再追问一句","排队或等电梯时，就现场的东西说一句","在健身房问别人一个器械怎么用"]},
+{n:"叫名字",ms:["今天打招呼时叫出三个人的名字","记住一个新认识的人的名字，下次见面先叫","问一个叫不出名字的熟人：“提醒我一下你叫什么？”"]},
+{n:"请陌生人帮个小忙",ms:["请路人帮你拍张照","问店员能不能帮你换个小东西","向不熟的同学借一支笔或一个充电器"]},
+{n:"当众一个轻幽默",ms:["在小组讨论里用一次轻描淡写","上课回答问题时带一句自嘲","在群聊里接一次别人的梗"]},
+{n:"第二次开口",ms:["跟进一个没回你的人（降成本、给退路）","对一个上次没答应的请求，换个更小的请求再问一次","给一个很久没联系的人发一条带回扣的消息"]},
+{n:"不找借口地拒绝",ms:["拒绝一个你不想接的请求，不编理由","在小组里拒绝不公平的分工，并给一个替代","拒绝一个邀约，同时给一个你愿意的替代时间"]},
+{n:"要一个“不合理”的小东西",ms:["买咖啡时问能不能打个折——被拒也算完成","问餐厅能不能做菜单上没有的组合","问图书馆或办公室能不能借一个不对外的房间"]},
+{n:"约人",ms:["约一个同学喝咖啡，给具体时间","约一个只见过一次的人吃饭","在dating app上直接约见面，给具体时间地点"]},
+{n:"礼貌地反对",ms:["组会上礼貌地反对一个观点：先肯定，再说你的不同","课上对教授的一个说法提一个不同角度的问题","跟朋友聊天时坚持一个你真实的不同意见"]},
+{n:"加入一个圈子",ms:["活动上加入一个三人以上正在聊的圈子","中国同学聚会上主动坐到不认识的人那桌","派对上把一个落单的人拉进你们的圈子"]},
+{n:"请教型冷启动",ms:["给一位校友或从业者发一条请教消息（不要内推）","约到一次15分钟的请教通话","在LinkedIn上评论一位从业者的帖子，再私信一个具体问题"]},
+{n:"明确提要求",ms:["在一次通话或见面里，明确请对方帮一个具体的忙","请一位教授或学长写推荐或者帮你介绍人","向帮过你的人回告结果，顺势提下一个请求"]},
+{n:"约会直球",ms:["当面问一个你感兴趣的人要联系方式","把一段聊了几天的线上对话直接约到线下","约会结束时明确说你想再见一次"]},
+{n:"当众发言",ms:["课上主动提一个问题","在活动或讲座的问答环节提问","小组展示里主动讲最难的那一页"]},
+{n:"48小时回扣",ms:["认识一个新的人，48小时内发一条回扣他说过的细节的消息","见到上周聊过的人，主动提起他上次说的事","在课上或群里引用别人之前的观点，并点他的名"]},
+{n:"组局",ms:["主动组一个三人以上的饭局或咖啡","在群里发起一个活动，并真的办成","把两个你觉得应该认识的人介绍给彼此"]},
+{n:"连续开口",ms:["在活动或招聘会上连续跟三个陌生人各聊满三分钟","一天内完成三次“第二次开口”","一个下午主动认识五个新的人"]},
+{n:"修复与收尾",ms:["主动联系一个关系冷掉的人：认一句具体的错，或者单纯问好","对一个让你不舒服的人当面平静地提出来","体面地结束一段你不想再维持的聊天或关系"]},
+{n:"全场",ms:["在一桌不熟的人面前讲一个让大家笑的故事","在一个活动上当一次主持或组织者","在你最紧张的场合（面试、见大佬）用一次你的招牌幽默"]}];
+const LV={1:{n:"L1 真实",ai:"真实：像现实中这类人通常的样子，不额外刁难。"},2:{n:"L2 比现实难",ai:"比现实难一档：更忙、更冷、更会试探。他要拿出明显好的表现，你才给好脸色。"},3:{n:"L3 高压",ai:"高压：明显不好对付，会打断、反问、冷处理、让他下不来台。但你仍是讲道理的真人：他真的应对得漂亮，你也会被打动。"}};
+const DIMS=[["read","读场"],["warm","温度"],["status","地位"],["humor","幽默"],["push","推进"],["face","面子"]];
+const KINDS=["微信","当面","邮件或LinkedIn","约会","职场","饭局","小组","其他"];
+const ME0="虚构练习角色，正在练习日常沟通与团队协作。";
+const MAXT=6, LS="meili-quanguan-v1", IV=[1,1,2,4,8,16];
+const VIEWS=["today","arena","live","review","deck","arsenal"];
+
+const DEF=()=>({v:1,at:0,day:1,days:{},deck:{},own:[],gen:[],played:{},best:{},lv:1,lvDone:{},rej:{},dims:{},n:{arena:0,live:0,review:0,l3:0},last:"",streak:0,hist:[],calib:[],extra:[],me:ME0,prefs:{press:0,timer:-1,voice:true,tts:false,sharp:false,all:false}});
+function merge(o){const d=DEF();const s=Object.assign(d,o||{});s.prefs=Object.assign(DEF().prefs,(o&&o.prefs)||{});s.n=Object.assign(DEF().n,(o&&o.n)||{});return s}
+let S=DEF();
+try{const j=JSON.parse(TFstore.getItem(LS)||"null");if(j&&j.v===1)S=merge(j)}catch(e){}
+
+let db=null,AI=null,DIC=null,TTS=null,listening=false;
+let M=null,F="all",GB=false,LF=null,RB=false,RE="",RR=null,tick=0,tW=0,wBusy=false,wAgain=false,tt=0;
+let RV={kind:"",who:"",text:"",goal:"",result:""};
+const DK={cur:null,flip:false};
+
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),2800)}
+function sync(m){const s=$("#sync");if(s)s.textContent=m}
+function save(){S.at=Date.now();try{TFstore.setItem(LS,JSON.stringify(S))}catch(e){}clearTimeout(tW);tW=setTimeout(push,700)}
+async function push(){if(!db)return;if(wBusy){wAgain=true;return}wBusy=true;try{await db.doc("state/me").set({state:JSON.parse(JSON.stringify(S)),at:S.at});sync("已存到云端")}catch(e){sync(e&&e.code==="quota_exceeded"?"云端存满了，本机已存":"云端没存上，本机已存")}wBusy=false;if(wAgain){wAgain=false;push()}}
+function logDoc(o){if(!db)return;db.collection("logs").add(Object.assign({at:Date.now(),date:today(),day:S.day},o)).catch(()=>{})}
+function dayRec(){return S.days[S.day]=S.days[S.day]||{}}
+function pushHist(o){o.d=today();S.hist.unshift(o);if(S.hist.length>60)S.hist.length=60}
+function phaseOf(d){return d<=7?1:d<=14?2:d<=21?3:4}
+function allScen(){return SC.concat(S.gen)}
+function byId(id){return allScen().find(s=>s.id===id)}
+function todayScen(){const d=S.day;if(d<=21)return SC.filter(s=>s.d===d);const k=d-22,a=SC[(k*5)%SC.length],b=SC[(k*5+21)%SC.length];const g=S.gen.find(x=>!S.played[x.id]);return g?[a,g]:[a,b]}
+function lvFor(sc){const p=S.prefs.press;if(p)return p;return (sc.d?phaseOf(sc.d):3)>=3?3:2}
+function tFor(lv){const t=S.prefs.timer;if(t>=0)return t;return lv===3?30:lv===2?60:0}
+function need(){return phaseOf(S.day)>=2?3:2}
+function header(){const d=S.day;$("#sub").textContent=d<=21?("第"+d+"天 · "+PH[phaseOf(d)-1].name):("维护期第"+(d-21)+"天")}
+
+function cards(){const d=S.prefs.all?99:S.day,o=[];
+IFT.forEach((x,i)=>{if(i<2*d)o.push({id:x.id,k:"预案",f:"如果"+x.if,b:"就"+x.then})});
+HUM.forEach((x,i)=>{if(i<d)o.push({id:x.id,k:"幽默",f:x.n+"\n用在："+x.use,b:x.how+"\n"+x.zh+"\n"+x.en})});
+ENL.forEach((x,i)=>{if(i<=d)o.push({id:x.id,k:"英文",f:x.cue,b:x.en})});
+BEL.forEach((x,i)=>{if(i<3*d)o.push({id:x.id,k:"信念",f:x.t+"\n凭什么？",b:x.ev+"\n"+x.act})});
+allScen().forEach(s=>{if(S.played[s.id])o.push({id:"s_"+s.id,k:"规则",f:s.t,b:s.rule})});
+S.own.forEach(x=>o.push({id:x.id,k:"教练",f:x.f,b:x.b}));
+return o}
+function due(){const t=today();return cards().filter(c=>{const st=S.deck[c.id];return !st||st.due<=t})}
+
+function ctx(withMe){const c=S.calib.slice(0,5).map(x=>"- "+x.t).join("\n"),a=[];if(withMe)a.push("【训练者的底子】"+S.me);if(c)a.push("【训练者在现实里校正过教练的判断，作为参考】\n"+c);return a.join("\n")}
+function tr(turns,inner){return turns.map(x=>x.who==="opp"?("对手："+x.text+(inner&&x.inner?"（心里："+x.inner+"；好感"+x.mood+"）":"")):("训练者："+x.text)).join("\n")}
+function pOpp(m){const s=m.sc;return [
+"你在一个社交训练器里当陪练对手。你扮演一个真人，不是教练，也不是AI助手。",
+"【场景】"+s.set,"【你扮演】"+s.opp,
+"【你这局的真实情况】"+s.hid[m.h]+"。这一点绝不直接说出口，只能通过语气、回复长短、话题选择和动作流露。",
+"【训练者想达成】"+s.goal+"。你不知道他的目标，也不会配合。",
+"【难度】"+LV[m.lv].ai,
+"【怎么说话】",
+"- 像真人：会敷衍，会话里有话，会回得很短，会看手机，会转移话题。礼貌本身换不来好结果；他说到点子上，你才会松动。",
+"- 他明显说错话、讨好、过度解释或者施压，你的态度要变差，而且要表现出来。",
+"- "+(s.lang==="en"?"Speak casual spoken American English. Short sentences, everyday words.":"说中文口语。微信场景就像真的微信一样短。"),
+"- 动作和沉默写在括号里，比如“（看了一眼手机）”。",
+"- 训练者的消息是“（沉默）”，表示他超时没说出话。你要对这段沉默做出真实的反应。",
+"- 每次只说一轮。不替训练者说话，不跳出角色，不给建议，不解释你自己。",
+m.lv===3?"- 第二或第三轮制造一次突发：第三个人插话、你开一个让他下不来台的玩笑、或者你突然说要走，三选一。":"",
+ctx(false),
+"【对话到目前为止】",tr(m.turns,false),
+'只回复一个JSON对象，不要别的文字：{"say":"你这一轮说的话，括号里写动作","inner":"你此刻心里真实的想法，一两句中文","mood":-3到3的整数（你对他的好感和松动程度，0是中性）,"end":true或false（对话自然结束了、他已经达成目标、或者你决定走人）}'
+].filter(Boolean).join("\n")}
+function pDeb(m){const s=m.sc;return [
+"你是一个社交训练器的教练。你站在训练者的利益一边，说话直接，不说客套话，不讲“真诚沟通”“换位思考”这类空话，只看他说的话在对方身上产生了什么后果。",
+"【场景】"+s.set,"【对手人设】"+s.opp,"【对手这局的真实情况】"+s.hid[m.h],"【训练者的目标】"+s.goal,
+"【难度】"+LV[m.lv].n+(m.T?"，每次回复限时"+m.T+"秒":""),
+ctx(true),
+"【完整对练记录】（括号里是对手当时的心里话和好感，训练者当时看不到；“（沉默）”是训练者超时）",tr(m.turns,true),
+"打分：0到5的整数，看后果，不看是否得体。5分是顶级高手的水平，别轻易给。",
+"read 读场：有没有读对对方要什么、怕什么、面子在哪；",
+"warm 温度：对方有没有感到被看见、被喜欢；",
+"status 地位：稳不稳，不讨好、不过度解释、不急、不怕冷场；",
+"humor 幽默：用得是否恰当、是否加分。这个场合不该用幽默，或者他没用也不需要用，就给null；",
+"push 推进：离目标近了多少；",
+"face 面子：双方面子是否都保住，有没有递台阶。",
+"英文场景里，你给的改写要用简单、口语、地道的英文，不要高级词。",
+'只回复一个JSON对象：{"result":"达成、部分达成或没达成，加一句话","truth":"揭晓对方的真实情况，以及他的心态在哪一句发生了变化","scores":{"read":整数,"warm":整数,"status":整数,"humor":整数或null,"push":整数,"face":整数},"lost":{"line":"训练者丢分最多的一句原话","why":"对方听到这句时的真实反应","better":"换成这句"},"best":"他最好的一句和好在哪；没有就写空字符串","rule":"一条以后能反复用的规则，25字以内","mission":"今天在现实里练这一点的一件具体的事"}'
+].filter(Boolean).join("\n")}
+function pRev(f){return [
+"你是训练者的社交军师。站在他的利益一边做判断，不对双方保持中立，不说客套话，不讲空道理。",
+ctx(true),
+"【场合】"+(f.kind||"没写"),"【对方是谁、什么关系、已知情况】"+(f.who||"没写"),
+"【原话、聊天记录或经过】\n"+f.text,"【他想达成】"+(f.goal||"没写"),"【后来现实里发生了什么】"+(f.result||"还不知道"),
+"要求：判断要明确；说可能性时给百分比，加起来是100；不要把他已经说过的情况换个说法再讲一遍，要给他自己看不出来的东西；给的消息原文要能直接发，符合他的语言水平。",
+'只回复一个JSON对象：{"read":"对方此刻真正要什么、怕什么、面子在哪，两三句","odds":["可能性一（百分比）","可能性二（百分比）"],"turn":"整段里决定走向的那一句或那个动作，以及为什么","lost":{"line":"他说得最亏的一句原话，没有就写空字符串","better":"换成什么"},"next":"下一步具体做什么；需要发消息就直接给能发的原文","rule":"一条可复用的规则，25字以内","calib":"填了现实结果才写：你本来会怎么判断、跟现实是否一致、错在哪；没填就写空字符串"}'
+].filter(Boolean).join("\n")}
+function weak(){const a=DIMS.filter(([k])=>S.dims[k]&&S.dims[k][1]).map(([k,n])=>[n,S.dims[k][0]/S.dims[k][1]]).sort((x,y)=>x[1]-y[1]);return a.length?a.slice(0,2).map(x=>x[0]+"（"+x[1].toFixed(1)+"）").join("、"):"还没有数据"}
+function pGen(){const rv=S.hist.filter(x=>x.k==="review"||x.k==="live").slice(0,8).map(x=>"- "+(x.x||x.t)+(x.s?"（"+x.s+"）":"")).join("\n");return [
+"给一个社交训练器出一道新的对练题。",ctx(true),
+"【他最近在现实中遇到的事，尽量据此出题】\n"+(rv||"暂无记录。按他的生活出：美国读研、找量化和数据岗、networking、小组作业、中国学生圈、约会。"),
+"【他最弱的两项】"+weak(),
+"要求：难，贴近真实；对手有隐藏动机；给三种真实情况，同一个开场在三种情况下的最优应对不一样；英文场景用简单口语英文。",
+'只回复一个JSON对象：{"tag":"类别，两到四个字","lang":"zh或en","t":"题目名，14字以内","set":"场景，中文","goal":"训练者的目标，中文","opp":"对手人设，中文","open":"对手的开场白，或括号里的动作","hid":["真实情况一","真实情况二","真实情况三"],"trap":"最容易犯的本能错误","key":"破局点","line":"参考说法","rule":"一条规则，25字以内"}'
+].filter(Boolean).join("\n")}
+function aiMsg(e){const c=e&&e.code;
+if(["not_granted","sampling_disabled","not_declared","capability_disabled","capability_removed"].includes(c)){AI=null;return "离线版使用快练。"}
+if(c==="cancelled")return "";
+if(c==="rate_limited")return e.reason==="usage_limit"?"你的在线助教用量到上限了，晚点再练。":"调用太密了，歇几秒再点重试。";
+if(c==="session_expired")return "需要重新登录在线版。";
+if(c==="invalid_json")return "回话格式乱了，点重试。";
+if(c==="refused")return "在线助教没接这一轮，撤回你上一句换个说法。";
+if(c==="prompt_too_large")return "内容太长了，删掉一些再试。";
+return "连接断了一下，点重试。"}
+
+function speak(t){if(!TTS||!S.prefs.tts||!M)return;const s=str(t).replace(/[（(][^）)]*[）)]/g,"").trim();if(!s)return;TTS.speak(s.slice(0,1900),M.sc.lang==="en"?{language:"en",voice:"glassy"}:{voice:"glassy"}).catch(()=>{})}
+function stopTimer(){if(tick){clearInterval(tick);tick=0}}
+function startTimer(){stopTimer();const m=M;if(!m||m.ended||m.busy||m.oppEnd||(m.offline&&m.revealed))return;if(!m.T)return;m.dl=Date.now()+m.T*1000;tick=setInterval(()=>{if(M!==m){stopTimer();return}const left=Math.max(0,m.dl-Date.now()),c=$("#clock"),b=$("#tbar");if(c){const s=Math.ceil(left/1000);c.textContent=s+"秒";c.classList.toggle("hot",s<=10)}if(b)b.style.width=(left/(m.T*10))+"%";if(left<=0){stopTimer();send(true)}},200)}
+function focusReply(){const t=$("#reply");if(t&&matchMedia("(pointer:fine)").matches)t.focus()}
+
+function fight(id,offline){const sc=byId(id);if(!sc)return;if(!offline&&!AI){toast("离线版使用快练");offline=true}
+let h=Math.floor(Math.random()*sc.hid.length);if(M&&M.sc.id===id&&sc.hid.length>1&&h===M.h)h=(h+1)%sc.hid.length;
+if(M&&M.ctl)M.ctl.abort();stopTimer();
+const lv=lvFor(sc);
+M={sc,h,lv,T:tFor(lv),offline:!!offline,turns:[{who:"opp",text:sc.open,inner:"",mood:0}],draft:"",busy:false,ended:false,deb:null,err:"",retry:"",revealed:false,self:0,oppEnd:false,reply:"",cardAdded:false,misAdded:false,ctl:null};
+if(tfRoute.hash!=="#arena")tfRoute.hash="#arena";else rArena();
+window.scrollTo(0,0);speak(sc.open);startTimer();focusReply()}
+function send(auto){const m=M;if(!m||m.busy||m.ended)return;if(listening&&DIC){listening=false;DIC.stop().catch(()=>{}).then(()=>doSend(auto));return}doSend(auto)}
+function doSend(auto){const m=M;if(!m||m.busy||m.ended||(m.offline&&m.revealed))return;const ta=$("#reply");let t=str(ta?ta.value:m.draft).trim();if(!t){if(!auto)return;t="（沉默）"}
+stopTimer();m.turns.push({who:"me",text:t,auto:!!auto});m.draft="";
+if(m.offline){m.revealed=true;m.reply=t;rArena();return}
+if(m.turns.filter(x=>x.who==="me").length>=MAXT){debrief();return}
+oppTurn()}
+async function oppTurn(){const m=M;if(!m)return;if(!AI){m.offline=true;m.revealed=true;rArena();return}
+m.busy=true;m.err="";rArena();const ctl=new AbortController();m.ctl=ctl;
+try{const r=await AI.json(pOpp(m),{modelTier:S.prefs.sharp?"default":"quick",cache:false,signal:ctl.signal});if(M!==m)return;
+const say=str(r&&r.say).trim()||"（没回）";m.turns.push({who:"opp",text:say,inner:str(r&&r.inner),mood:Math.max(-3,Math.min(3,Math.round(Number(r&&r.mood)||0)))});if(r&&r.end===true)m.oppEnd=true;speak(say)}
+catch(e){if(M!==m)return;m.err=aiMsg(e);m.retry=m.err?"opp":""}
+m.busy=false;rArena();if(!m.err&&!m.oppEnd){startTimer();focusReply()}}
+async function debrief(){const m=M;if(!m||m.offline||m.busy&&!m.ended)return;stopTimer();
+if(!m.turns.some(x=>x.who==="me")){toast("至少回一句再复盘");return}
+if(!AI){m.offline=true;m.revealed=true;rArena();return}
+m.ended=true;m.busy=true;m.err="";rArena();const ctl=new AbortController();m.ctl=ctl;
+try{const r=await AI.json(pDeb(m),{cache:false,signal:ctl.signal});if(M!==m)return;m.deb=normDeb(r);recordArena(m)}
+catch(e){if(M!==m)return;m.err=aiMsg(e);m.retry=m.err?"deb":""}
+m.busy=false;rArena();window.requestAnimationFrame(()=>{const d=$("#deb");if(d)d.scrollIntoView({block:"start"})})}
+function normDeb(r){r=r&&typeof r==="object"?r:{};const sc={},rs=r.scores&&typeof r.scores==="object"?r.scores:{};
+DIMS.forEach(([k])=>{const v=rs[k];sc[k]=(v===null||v===undefined||v===""||isNaN(Number(v)))?null:Math.max(0,Math.min(5,Math.round(Number(v))))});
+const l=r.lost&&typeof r.lost==="object"?r.lost:{};
+return {result:str(r.result),truth:str(r.truth),scores:sc,lost:{line:str(l.line),why:str(l.why),better:str(l.better)},best:str(r.best),rule:str(r.rule).slice(0,80),mission:str(r.mission)}}
+function markArena(id){const r=dayRec();r.arena=r.arena||[];if(!r.arena.includes(id))r.arena.push(id)}
+function recordArena(m){const d=m.deb,s=m.sc;const vals=DIMS.map(([k])=>d.scores[k]).filter(v=>v!=null);const avg=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:0;
+DIMS.forEach(([k])=>{const v=d.scores[k];if(v!=null){const a=S.dims[k]||[0,0];S.dims[k]=[a[0]+v,a[1]+1]}});
+S.n.arena++;if(m.lv===3)S.n.l3++;S.played[s.id]=1;if(S.best[s.id]==null||avg>S.best[s.id])S.best[s.id]=avg;markArena(s.id);
+pushHist({k:"arena",t:s.t,s:avg.toFixed(1)+"/5"});
+logDoc({type:"arena",scen:s.id,title:s.t,lv:m.lv,truth:s.hid[m.h],turns:m.turns.map(x=>({w:x.who,t:x.text,i:x.inner||"",m:x.mood||0})),deb:d});
+save()}
+function recordQuick(n){const m=M;if(!m||m.self)return;m.self=n;const s=m.sc;S.played[s.id]=1;markArena(s.id);S.n.arena++;
+pushHist({k:"arena",t:s.t+"（快练）",s:n+"/5"});logDoc({type:"quick",scen:s.id,title:s.t,reply:m.reply,self:n});save();rArena()}
+function undo(){const m=M;if(!m)return;const l=m.turns[m.turns.length-1];if(l&&l.who==="me"){m.turns.pop();m.draft=l.text==="（沉默）"?"":l.text}m.err="";m.retry="";rArena();startTimer()}
+function nextScen(){const m=M;const off=m?m.offline:!AI;const rec=dayRec();const ts=todayScen().find(s=>!(rec.arena||[]).includes(s.id));if(ts)return fight(ts.id,off||!AI);const all=allScen();const i=m?all.findIndex(s=>s.id===m.sc.id):-1;fight(all[(i+1)%all.length].id,off||!AI)}
+async function gen(){if(!AI||GB)return;GB=true;rArena();
+try{const r=await AI.json(pGen(),{cache:false});const s=normGen(r);if(!s)toast("出题格式不对，再点一次");else{S.gen.unshift(s);if(S.gen.length>30)S.gen.length=30;save();toast("新题："+s.t)}}
+catch(e){const m=aiMsg(e);if(m)toast(m)}
+GB=false;rArena()}
+function normGen(r){if(!r||typeof r!=="object")return null;const h=Array.isArray(r.hid)?r.hid.map(str).filter(Boolean).slice(0,4):[];
+const s={id:"g"+Date.now().toString(36),d:0,tag:str(r.tag).slice(0,8)||"新题",lang:r.lang==="en"?"en":"zh",t:str(r.t).slice(0,30),set:str(r.set),goal:str(r.goal),opp:str(r.opp),open:str(r.open),hid:h,trap:str(r.trap),key:str(r.key),line:str(r.line),rule:str(r.rule).slice(0,60)};
+return (s.t&&s.set&&s.open&&s.goal&&h.length>=2)?s:null}
+
+function tagsOf(s){return '<span class="tag">'+esc(s.tag)+'</span>'+(s.lang==="en"?'<span class="tag en">EN</span>':'')}
+function scRow(s){const b=S.best[s.id];return '<div class="sc"><div>'+tagsOf(s)+(s.d?'<span class="tag">第'+s.d+'天</span>':'<span class="tag">新题</span>')+'<b>'+esc(s.t)+'</b><br><small>'+esc(s.set)+'</small>'+(b!=null?'<br><small>最好成绩 <span class="num">'+b.toFixed(1)+'</span>/5</small>':(S.played[s.id]?'<br><small>快练过</small>':''))+'</div><div class="row">'+(AI?'<button class="btn sm" data-act="fight" data-id="'+esc(s.id)+'">上擂台</button>':'')+'<button class="btn sm ghost" data-act="quick" data-id="'+esc(s.id)+'">快练</button></div></div>'}
+function chips(act,cur,list){return list.map(([v,n])=>'<button class="chip'+(cur===v?' on':'')+'" data-act="'+act+'" data-v="'+v+'">'+n+'</button>').join("")}
+function fl(s){return F==="all"||(F==="en"&&s.lang==="en")||(F==="zh"&&s.lang==="zh")||(F==="new"&&!S.played[s.id])}
+
+function rArena(){const v=$("#v-arena");if(!v)return;v.innerHTML=M?matchHTML():pickerHTML();if(M){const t=$("#reply");if(t)t.value=M.draft||""}}
+function pickerHTML(){const p=S.prefs;return '<div class="wrap"><h1>对练</h1><p class="lead">'+(AI?"AI演对手：有隐藏动机，会冷处理，会让你下不来台。同一句开场，每局随机一种真相；打完揭晓对方每一轮心里在想什么。":"离线快练。先写一句回应，再对照参考表达。")+'</p>'
++'<div class="panel settings"><div class="set"><b>难度</b><div class="row">'+chips("press",p.press,[[0,"自动"],[1,"L1 真实"],[2,"L2 比现实难"],[3,"L3 高压"]])+'</div></div>'
++'<div class="set"><b>读秒</b><div class="row">'+chips("timer",p.timer,[[-1,"自动"],[0,"不限"],[60,"60秒"],[45,"45秒"],[30,"30秒"]])+'</div></div>'
++(AI?'<div class="set"><b>对手</b><div class="row">'+chips("sharp",p.sharp?1:0,[[0,"反应快"],[1,"更狡猾（慢一点）"]])+'</div></div>':'')
++((DIC||TTS)?'<div class="set"><b>声音</b><div class="row">'+(DIC?'<button class="chip'+(p.voice?' on':'')+'" data-act="voice">语音输入</button>':'')+(TTS?'<button class="chip'+(p.tts?' on':'')+'" data-act="tts">读出对手的话</button>':'')+'</div></div>':'')
++'<small>自动：前两周L2、读秒60秒；第三周起和新题L3、读秒30秒。读秒比现实短，这就是冗余。超时算你沉默，对手会对沉默做出反应。</small></div>'
++'<h2>今天的两题</h2><div class="panel">'+todayScen().map(scRow).join("")+'</div>'
++(AI?'<div class="row" style="margin:6px 0 4px"><button class="btn ghost" data-act="gen"'+(GB?' disabled':'')+'>'+(GB?'出题中……':'按我的复盘出一道新题')+'</button><small>用你在复盘和实战里记下的真实情况出题</small></div>':'')
++(S.gen.length?'<h2>新题</h2><div class="panel">'+S.gen.map(scRow).join("")+'</div>':'')
++'<h2>全部题库</h2><div class="row filt">'+chips("flt",F,[["all","全部"],["en","英文"],["zh","中文"],["new","没练过"]])+'</div>'
++[1,2,3].map(ph=>{const a=SC.filter(s=>phaseOf(s.d)===ph&&fl(s));return '<h3>'+PH[ph-1].name+'（第'+((ph-1)*7+1)+'至'+(ph*7)+'天）</h3><div class="panel">'+(a.length?a.map(scRow).join(""):'<small>这一组没有符合筛选的题</small>')+'</div>'}).join("")+'</div>'}
+function moodHTML(m){let h="";for(let i=-3;i<=3;i++){if(!i)continue;const on=m>0?(i>0&&i<=m):m<0?(i<0&&i>=m):false;h+='<i class="'+(on?(i>0?"on":"neg"):"")+'"></i>'}return '<div class="mood" title="对方好感 '+m+'">'+h+'</div>'}
+function msgHTML(x,i){const o=x.who==="opp";return '<div class="msg '+(o?"opp":"me")+'"><span class="who">'+(o?"对手":"你")+(x.auto?" · 超时":"")+'</span><p>'+esc(x.text)+'</p>'+(o&&i>0&&M.lv===1&&!M.offline?moodHTML(x.mood):'')+'</div>'}
+function matchHTML(){const m=M,s=m.sc,mine=m.turns.filter(x=>x.who==="me").length,done=m.ended||(m.offline&&m.revealed);
+const canType=!done&&!m.oppEnd&&!(m.err&&m.retry==="deb");
+return '<div class="wrap"><div class="row" style="justify-content:space-between;margin-bottom:8px"><div>'+tagsOf(s)+'<span class="tag'+(m.lv===3&&!m.offline?' l3':'')+'">'+(m.offline?"快练":LV[m.lv].n)+'</span></div><button class="btn sm ghost" data-act="quit">'+(done?"回到题库":"不打了")+'</button></div>'
++'<h1>'+esc(s.t)+'</h1><div class="brief"><p><b>场景</b> '+esc(s.set)+'</p><p><b>对方</b> '+esc(s.opp)+'</p><p><b>你的目标</b> '+esc(s.goal)+'</p>'
++(m.offline?'<p class="mute">快练：写一句就看参考解，不调用AI。'+(m.T?'限时'+m.T+'秒。':'')+'</p>':'<p class="mute">最多'+MAXT+'轮，随时可以结束看复盘。'+(m.T?'每次回复限时'+m.T+'秒，超时算沉默。':'')+(m.lv===1?'L1显示对方好感，L2和L3不显示。':'')+'</p>')+'</div>'
++'<div class="ringbox" id="ring">'+m.turns.map(msgHTML).join("")+(m.busy?'<div class="think"><span class="spin"></span>'+(m.ended?"教练在复盘……":"对手在想……")+'</div>':'')+'</div>'
++(m.err?'<div class="panel err" style="margin-top:14px"><p class="warn">'+esc(m.err)+'</p><div class="row">'+(m.retry?'<button class="btn sm" data-act="retry">重试</button>':'')+(m.retry==="opp"?'<button class="btn sm ghost" data-act="undo">撤回我上一句</button>':'')+'</div></div>':'')
++(canType?composeHTML(mine):'')
++(m.oppEnd&&!m.ended?'<div class="panel" style="margin-top:14px"><p>对方结束了对话。</p><button class="btn" data-act="endm">看复盘</button></div>':'')
++(m.offline&&m.revealed?revealHTML():'')
++(m.deb?debHTML():'')+'</div>'}
+function composeHTML(mine){const m=M;return '<div class="compose"><div><label for="reply">你的回复'+(m.offline?'':'（第'+(mine+1)+'轮）')+'</label><textarea id="reply" placeholder="'+(m.sc.lang==="en"?"用英文回。说不出完美的，就说你能说的。":"像现实里一样回。")+'"'+(m.busy?' disabled':'')+'></textarea><div class="partial" id="partial"></div><div class="row">'
++(DIC&&S.prefs.voice?'<button class="btn sm ghost'+(listening?' live':'')+'" data-act="mic" id="mic">'+(listening?'停止说话':'说话输入')+'</button>':'')
++'<button class="btn" data-act="send"'+(m.busy?' disabled':'')+'>出拳</button>'
++(!m.offline&&mine>0?'<button class="btn ghost" data-act="endm"'+(m.busy?' disabled':'')+'>结束，看复盘</button>':'')
++'<small>Ctrl或⌘加回车发送</small></div></div><div class="clockbox"><small>读秒</small><span class="clock" id="clock">'+(m.T?m.T+"秒":"不限时")+'</span><div class="tbar"><i id="tbar"></i></div></div></div>'}
+function revealHTML(){const m=M,s=m.sc;return '<div class="deb" id="deb"><div class="panel"><h2>参考解</h2><h3>同一句开场，背后可能是</h3><ol>'+s.hid.map(h=>'<li>'+esc(h)+'</li>').join("")+'</ol><h3>本能错误</h3><p>'+esc(s.trap)+'</p><h3>破局点</h3><p>'+esc(s.key)+'</p><h3>参考说法</h3><div class="better">'+esc(s.line)+'</div><h3>规则</h3><p><b>'+esc(s.rule)+'</b></p></div>'
++(m.self?'<p class="mute">记下了：自评'+m.self+'/5，规则已进卡组。</p>':'<div class="panel"><h3>跟参考解比，你这一句几分？</h3><div class="row">'+[1,2,3,4,5].map(n=>'<button class="chip" data-act="self" data-v="'+n+'">'+n+'</button>').join("")+'</div></div>')
++'<div class="row"><button class="btn" data-act="again">再来一次</button>'+(AI?'<button class="btn ghost" data-act="fight" data-id="'+esc(s.id)+'">上擂台打这题</button>':'')+'<button class="btn ghost" data-act="next">下一题</button></div></div>'}
+function debHTML(){const m=M,d=m.deb,s=m.sc,opps=m.turns.filter(x=>x.who==="opp").slice(1),others=s.hid.filter((_,i)=>i!==m.h);
+return '<div class="deb" id="deb"><div class="panel"><h2>复盘</h2><p><b>'+esc(d.result||"——")+'</b></p><div class="bars">'+DIMS.map(([k,n])=>{const v=d.scores[k];return v==null?'<div class="bar"><span>'+n+'</span><span class="tr"></span><span class="v">—</span></div>':'<div class="bar'+(v<=2?' low':'')+'"><span>'+n+'</span><span class="tr"><i style="width:'+(v*20)+'%"></i></span><span class="v">'+v+'</span></div>'}).join("")+'</div></div>'
++'<div class="panel"><h3>真相揭晓</h3><p><b>这局对方的真实情况：</b>'+esc(s.hid[m.h])+'</p>'+(d.truth?'<p>'+nl(d.truth)+'</p>':'')+(others.length?'<p class="mute">同一句开场，另外的可能：'+others.map(esc).join("；")+'</p>':'')
++'<h3>对方每一轮心里在想什么</h3><div class="tl">'+(opps.length?opps.map((x,i)=>'<div><span class="mute">第'+(i+1)+'轮 · 好感'+(x.mood>0?'+':'')+x.mood+'</span><span>'+esc(x.inner||"——")+'</span></div>').join(""):'<small>对方还没开口你就结束了</small>')+'</div></div>'
++(d.lost.line?'<div class="panel"><h3>丢分最多的一句</h3><div class="quote">'+esc(d.lost.line)+'</div>'+(d.lost.why?'<p style="margin-top:8px">'+nl(d.lost.why)+'</p>':'')+(d.lost.better?'<div class="better">'+esc(d.lost.better)+'</div>':'')+'</div>':'')
++(d.best?'<div class="panel"><h3>最好的一句</h3><p>'+nl(d.best)+'</p></div>':'')
++((d.rule||d.mission)?'<div class="panel"><h3>带走</h3>'+(d.rule?'<p><b>规则：</b>'+esc(d.rule)+'</p><button class="btn sm ghost" data-act="addcard"'+(m.cardAdded?' disabled':'')+'>'+(m.cardAdded?'已进卡组':'加入卡组')+'</button>':'')+(d.mission?'<p style="margin-top:12px"><b>今天的实战：</b>'+esc(d.mission)+'</p><button class="btn sm ghost" data-act="addmis"'+(m.misAdded?' disabled':'')+'>'+(m.misAdded?'已加到实战':'加到实战')+'</button>':'')+'</div>':'')
++'<details class="panel"><summary>题库参考解</summary><p><b>本能错误：</b>'+esc(s.trap)+'</p><p><b>破局点：</b>'+esc(s.key)+'</p><div class="better">'+esc(s.line)+'</div></details>'
++'<div class="row"><button class="btn" data-act="again">再打一次（换一种真相）</button><button class="btn ghost" data-act="next">下一题</button><button class="btn ghost" data-act="quit">回到题库</button></div></div>'}
+
+function stat(v,l){return '<div class="st"><span class="num">'+esc(v)+'</span><small>'+l+'</small></div>'}
+function dimBars(){return '<div class="bars">'+DIMS.map(([k,n])=>{const a=S.dims[k];if(!a||!a[1])return '<div class="bar"><span>'+n+'</span><span class="tr"></span><span class="v">—</span></div>';const v=a[0]/a[1];return '<div class="bar'+(v<2.5?' low':'')+'"><span>'+n+'</span><span class="tr"><i style="width:'+(v*20)+'%"></i></span><span class="v">'+v.toFixed(1)+'</span></div>'}).join("")+'</div><small>只算上擂台的对练，快练不计分。低于2.5标红。</small>'}
+function rToday(){const v=$("#v-today"),d=S.day,ph=phaseOf(d),rec=S.days[d]||{},ts=todayScen(),du=due().length;
+const B=[0,1,2].map(i=>BEL[(3*(d-1)+i)%BEL.length]),I=[0,1].map(i=>IFT[(2*(d-1)+i)%IFT.length]);
+const ar=(rec.arena||[]).length,lv=rec.live||0,rv=rec.review||0,deckOk=!!rec.deck||du===0;
+const miss=[];if(!rec.open)miss.push("开机");if(!deckOk)miss.push("卡组");if(ar<2)miss.push("对练"+(2-ar)+"场");if(lv<need())miss.push("实战"+(need()-lv)+"次");if(rv<1)miss.push("复盘1次");
+v.innerHTML='<div class="wrap"><p class="kick">'+(d<=21?'第 <span class="num">'+d+'</span> 天 / 21 · '+PH[ph-1].name:'维护期第 <span class="num">'+(d-21)+'</span> 天')+'</p><h1>'+esc(d<=21?DT[d-1]:"高压维护")+'</h1><p class="lead">'+esc(PH[ph-1].desc)+'</p>'
++'<p class="vote">每做完一件，就是给“开口不犹豫、出错先自嘲、让别人显得有趣的人”投一票。今天 <b class="num">'+(ar+lv+rv)+'</b> 票。</p>'
++'<div class="rounds">'+[1,2,3].map(p=>'<div class="rg p'+p+'"><b>'+PH[p-1].name+'</b>'+[1,2,3,4,5,6,7].map(i=>{const k=(p-1)*7+i,fin=S.days[k]&&S.days[k].fin;return '<span class="rc'+(fin?' done':'')+(k===d?' cur':'')+'" title="第'+k+'天">'+k+'</span>'}).join("")+'</div>').join("")+'</div>'
++'<div class="grid2"><ol class="steps">'
++'<li class="step'+(rec.open?' ok':'')+'"><span class="k">1</span><div><h3>开机 · 3分钟</h3><p class="mute">今天装进脑子的三条信念和两条预案。读出声。</p><div class="boot">'+B.map(x=>'<div class="item"><b>'+esc(x.t)+'</b><small>'+esc(x.ev)+'</small><p class="act">'+esc(x.act)+'</p></div>').join("")+I.map(x=>'<div class="item ift"><b>如果'+esc(x.if)+'</b><p>就'+esc(x.then)+'</p></div>').join("")+'</div>'+(rec.open?'<small class="okt">已开机</small>':'<button class="btn sm" data-act="boot">读完了</button>')+'</div></li>'
++'<li class="step'+(deckOk?' ok':'')+'"><span class="k">2</span><div><h3>卡组 · 5分钟</h3><p class="mute">'+(du?'今天有 '+du+' 张到期。先出声说，再翻面。':'今天的卡背完了。')+'</p>'+(du?'<a class="btn sm" href="#deck">去背</a>':'')+'</div></li>'
++'<li class="step'+(ar>=2?' ok':'')+'"><span class="k">3</span><div><h3>对练 × 2</h3>'+ts.map(s=>{const dn=(rec.arena||[]).includes(s.id);return '<div class="sc"><div>'+tagsOf(s)+'<b>'+esc(s.t)+'</b><br><small>'+esc(s.set)+'</small>'+(dn?'<br><small class="okt">今天打过了</small>':'')+'</div><div class="row">'+(AI?'<button class="btn sm" data-act="fight" data-id="'+esc(s.id)+'">上擂台</button>':'')+'<button class="btn sm ghost" data-act="quick" data-id="'+esc(s.id)+'">快练</button></div></div>'}).join("")+'</div></li>'
++'<li class="step'+(lv>=need()?' ok':'')+'"><span class="k">4</span><div><h3>实战 × '+need()+' · 第'+S.lv+'级 '+esc(LAD[S.lv-1].n)+'</h3><ul class="mis">'+LAD[S.lv-1].ms.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul><p class="mute">今天 '+lv+'/'+need()+'。被拒、没回音都算完成。'+(need()>2?'从第二周起每天三次。':'')+'</p><a class="btn sm" href="#live">去记录</a></div></li>'
++'<li class="step'+(rv>=1?' ok':'')+'"><span class="k">5</span><div><h3>复盘 × 1</h3><p class="mute">贴一段今天真实的互动。今天 '+rv+'/1。</p><a class="btn sm" href="#review">去复盘</a></div></li></ol>'
++'<div><div class="panel"><div class="stats">'+stat(S.streak,"连续天数")+stat((S.rej[weekKey()]||0)+"/5","本周被拒")+stat(S.n.arena,"对练场数")+stat(S.n.live,"实战次数")+'</div></div>'
++'<div class="panel"><h3>六项平均分</h3>'+dimBars()+'</div>'
++'<div class="panel"><h3>收工</h3>'+(miss.length?'<p class="mute">今天还差：'+miss.join("、")+'</p>':'<p>今天的量做满了。</p>')+'<button class="btn'+(miss.length?' ghost':'')+'" data-act="finish">'+(miss.length?'照样收工':'收工')+'，进入第'+(d+1)+'天</button><p><small>按做完的天数推进，不按日历。</small></p></div>'
++'<div class="panel"><h3>数据存在哪</h3><small>'+(db?'存在这个页面自己的云端，别人看不到。以后在聊天里，可以让在线助教读你的对练和复盘记录帮你总结。':'现在存在这台设备的浏览器里。')+'</small></div></div></div></div>'}
+function finish(){const t=today(),d=S.day,r=dayRec();r.fin=t;if(S.last!==t){S.streak=(S.last&&S.last===addDays(t,-1))?S.streak+1:1;S.last=t}S.day=d+1;save();toast(d+1<=21?("第"+(d+1)+"天："+DT[d]):"进入维护期");window.scrollTo(0,0);rToday();header()}
+
+function histHTML(k){const a=S.hist.filter(x=>x.k===k).slice(0,8);if(!a.length)return '<small>还没有记录</small>';return '<ul class="hist">'+a.map(x=>'<li><span class="mute">'+esc(str(x.d).slice(5))+'</span> '+esc(x.t)+(x.s?' · <b>'+esc(x.s)+'</b>':'')+(x.n?'<br><small>'+esc(x.n)+'</small>':'')+'</li>').join("")+'</ul>'}
+function misHTML(kind,i,text){const open=LF&&LF.kind===kind&&String(LF.i)===String(i);return '<div class="item"><p>'+esc(text)+'</p>'+(open?'<div class="row">'+["成了","被拒","没回音","没敢做"].map(r=>'<button class="chip'+(LF.res===r?' on':'')+'" data-act="mres" data-v="'+r+'">'+r+'</button>').join("")+'</div><div class="field" style="margin:8px 0"><input type="text" id="mnote" placeholder="一句话：你说了什么，对方什么反应" value="'+esc(LF.note||"")+'"></div><div class="row"><button class="btn sm" data-act="msave"'+(LF.res?'':' disabled')+'>记下</button><button class="btn sm ghost" data-act="mcancel">取消</button></div>':'<button class="btn sm ghost" data-act="mopen" data-k="'+kind+'" data-i="'+esc(i)+'">做了，记一笔</button>')+'</div>'}
+function rLive(){const v=$("#v-live"),L=LAD[S.lv-1],n=S.lvDone[S.lv]||0,wk=S.rej[weekKey()]||0,rec=S.days[S.day]||{},ex=S.extra.filter(x=>!x.done);
+v.innerHTML='<div class="wrap"><h1>实战</h1><p class="lead">对练是练动作，这里对的是真人。每级做满两次就升级。被拒和没回音也算完成，还计入本周的被拒额度。</p><div class="grid2"><div>'
++'<div class="panel"><p class="mute" style="margin:0">当前</p><h2>第 <span class="num">'+S.lv+'</span> 级 · '+esc(L.n)+'</h2><p class="mute">这一级 '+n+'/2 · 今天 '+(rec.live||0)+'/'+need()+'</p><div class="list">'+L.ms.map((x,i)=>misHTML("lad",i,x)).join("")+'</div></div>'
++(ex.length?'<h2>教练布置的</h2><div class="list">'+ex.map(x=>misHTML("x",x.id,x.t)).join("")+'</div>':'')+'</div><div>'
++'<div class="panel"><h3>本周被拒额度</h3><p><span class="num big">'+wk+'</span> / 5</p><div class="tr2"><i style="width:'+Math.min(100,wk*20)+'%"></i></div><small>被拒、没回音都算。攒满五次，说明你这周真的在开口。</small></div>'
++'<div class="panel"><h3>阶梯</h3><ol class="ladder">'+LAD.map((l,i)=>'<li class="'+(i+1<S.lv?'done':i+1===S.lv?'cur':'')+'"><button class="lk" data-act="lvset" data-v="'+(i+1)+'">'+(i+1)+'. '+esc(l.n)+'</button></li>').join("")+'</ol><small>点任意一级可以跳过去。</small></div>'
++'<div class="panel"><h3>最近记录</h3>'+histHTML("live")+'</div></div></div></div>'}
+function msave(){if(!LF||!LF.res)return;const nt=$("#mnote"),note=nt?nt.value.trim():"",lv0=S.lv,r=LF.res;let text="";
+if(LF.kind==="lad")text=LAD[lv0-1].ms[LF.i]||"";else{const x=S.extra.find(e=>e.id===LF.i);text=x?x.t:""}
+if(r!=="没敢做"){S.n.live++;const rec=dayRec();rec.live=(rec.live||0)+1;if(r!=="成了"){const w=weekKey();S.rej[w]=(S.rej[w]||0)+1}
+if(LF.kind==="lad"){S.lvDone[lv0]=(S.lvDone[lv0]||0)+1;if(S.lvDone[lv0]>=2&&S.lv<20){S.lv++;toast("升到第"+S.lv+"级："+LAD[S.lv-1].n)}else toast("记下了")}
+else{const x=S.extra.find(e=>e.id===LF.i);if(x)x.done=true;toast("记下了")}}
+else toast("记下来也算数。明天同一级再来一次。");
+pushHist({k:"live",t:text,s:r,n:note});logDoc({type:"mission",lv:LF.kind==="lad"?lv0:null,text,res:r,note});LF=null;save();rLive()}
+
+function normRev(r){r=r&&typeof r==="object"?r:{};const l=r.lost&&typeof r.lost==="object"?r.lost:{};const odds=Array.isArray(r.odds)?r.odds.map(str):str(r.odds).split("\n");
+return {read:str(r.read),odds:odds.filter(Boolean).slice(0,5),turn:str(r.turn),lost:{line:str(l.line),better:str(l.better)},next:str(r.next),rule:str(r.rule).slice(0,80),calib:str(r.calib),added:false}}
+function revHTML(r){return '<div class="panel"><h2>教练的判断</h2><h3>对方此刻</h3><p>'+nl(r.read)+'</p>'
++(r.odds.length?'<h3>几种可能</h3><ul>'+r.odds.map(o=>'<li>'+esc(o)+'</li>').join("")+'</ul>':'')
++(r.turn?'<h3>决定走向的一句</h3><p>'+nl(r.turn)+'</p>':'')
++(r.lost.line?'<h3>最亏的一句</h3><div class="quote">'+esc(r.lost.line)+'</div>'+(r.lost.better?'<div class="better" style="margin-top:8px">'+esc(r.lost.better)+'</div>':''):'')
++(r.next?'<h3>下一步</h3><div class="better">'+esc(r.next)+'</div><button class="btn sm ghost" data-act="copy" style="margin-top:8px">复制</button>':'')
++(r.rule?'<p style="margin-top:14px"><b>规则：</b>'+esc(r.rule)+'</p><button class="btn sm ghost" data-act="radd"'+(r.added?' disabled':'')+'>'+(r.added?'已进卡组':'加入卡组')+'</button>':'')
++(r.calib?'<h3>对照现实</h3><p>'+nl(r.calib)+'</p>':'')+'</div>'}
+function rReview(){const v=$("#v-review");
+v.innerHTML='<div class="wrap"><h1>复盘</h1><p class="lead">把今天一段真实的互动贴进来：聊天记录、原话，或者你写的经过。教练站在你这边做判断，给概率，给下一句能直接发的话。填了后来的现实结果，它会对照校正——现实永远压过它的判断。</p><div class="grid2"><div class="panel">'
++'<div class="field"><label>场合</label><div class="row">'+KINDS.map(k=>'<button class="chip'+(RV.kind===k?' on':'')+'" data-act="rkind" data-v="'+k+'">'+k+'</button>').join("")+'</div></div>'
++'<div class="field"><label for="rv-who">对方是谁</label><input type="text" id="rv-who" data-rv="who" value="'+esc(RV.who)+'" placeholder="关系、你知道的情况。比如：上周认识的校友，在量化公司"></div>'
++'<div class="field"><label for="rv-text">原话、聊天记录或经过</label><textarea id="rv-text" data-rv="text" placeholder="直接粘贴聊天记录，或者写：我说了……他回了……">'+esc(RV.text)+'</textarea></div>'
++'<div class="field"><label for="rv-goal">你想达成</label><input type="text" id="rv-goal" data-rv="goal" value="'+esc(RV.goal)+'"></div>'
++'<div class="field"><label for="rv-res">后来现实里发生了什么（可选）</label><input type="text" id="rv-res" data-rv="result" value="'+esc(RV.result)+'" placeholder="知道结果了再填，用来校正教练"></div>'
++'<div class="row"><button class="btn" data-act="rev"'+(RB?' disabled':'')+'>'+(AI?'复盘':'先存下来')+'</button><button class="btn ghost" data-act="rclear">清空</button>'+(RB?'<span class="think"><span class="spin"></span>教练在看……</span>':'')+'</div>'+(RE?'<p class="warn" style="margin-top:10px">'+esc(RE)+'</p>':'')+'</div>'
++'<div>'+(RR?revHTML(RR):'')+'<div class="panel"><h3>现实校正</h3>'+(S.calib.length?'<ul class="hist">'+S.calib.slice(0,8).map(c=>'<li><span class="mute">'+esc(str(c.d).slice(5))+'</span> '+esc(c.t)+'</li>').join("")+'</ul>':'<small>填了现实结果的复盘，教练判断错的地方会记在这里；以后出题、打分都会参考。</small>')+'</div>'
++'<div class="panel"><h3>最近复盘</h3>'+histHTML("review")+'</div></div></div></div>'}
+async function doReview(){if(!RV.text.trim()){RE="先把经过或者聊天记录贴进来。";rReview();return}RE="";
+const f=Object.assign({},RV);
+if(!AI){const rec=dayRec();rec.review=(rec.review||0)+1;S.n.review++;pushHist({k:"review",t:(f.who?f.who+"：":"")+f.text.slice(0,60),x:f.text.slice(0,300)});logDoc({type:"review",f,r:null});save();toast("先存下了。能叫到在线助教时再复盘。");RV={kind:"",who:"",text:"",goal:"",result:""};rReview();return}
+RB=true;rReview();
+try{const r=await AI.json(pRev(f),{cache:false});RR=normRev(r);const rec=dayRec();rec.review=(rec.review||0)+1;S.n.review++;
+pushHist({k:"review",t:(f.who?f.who+"：":"")+f.text.slice(0,60),x:f.text.slice(0,300)+(f.result?"；结果："+f.result:"")});
+if(RR.calib){S.calib.unshift({d:today(),t:RR.calib.slice(0,240)});if(S.calib.length>20)S.calib.length=20}
+logDoc({type:"review",f,r:RR});save()}
+catch(e){RE=aiMsg(e)||""}
+RB=false;rReview()}
+
+function rDeck(){const v=$("#v-deck"),all=cards(),du=due();if(!DK.cur||!du.some(c=>c.id===DK.cur)){DK.cur=du[0]?du[0].id:null;DK.flip=false}
+const c=all.find(x=>x.id===DK.cur);
+v.innerHTML='<div class="wrap"><h1>卡组</h1><p class="lead">洗脑这一步：预案、幽默招式、英文救场句、信念的依据、你练过的规则，按间隔重复排期。目标是不用想就脱口而出。</p><p class="mute">今天待复习 <b class="num">'+du.length+'</b> 张 · 已解锁 '+all.length+' 张</p>'
++(c?'<div class="flash"><div><span class="tag">'+esc(c.k)+'</span></div><div class="front">'+nl(c.f)+'</div>'+(DK.flip?'<div class="back">'+nl(c.b)+'</div><div class="row"><button class="btn ghost" data-act="grade" data-v="0">没想起</button><button class="btn ghost" data-act="grade" data-v="1">想了一下</button><button class="btn" data-act="grade" data-v="2">脱口而出</button></div>':'<div class="row"><button class="btn" data-act="flip">翻面</button><small>先出声说出来，再翻</small></div>')+'</div>':'<div class="flash"><div class="front">今天的卡背完了。</div><p class="mute">明天会有新到期的卡，也会解锁新卡。</p></div>')
++'<div class="row" style="margin-top:16px"><button class="chip'+(S.prefs.all?' on':'')+'" data-act="allcards">'+(S.prefs.all?'已全部解锁':'全部解锁，不按天')+'</button></div>'
++'<details class="panel" style="margin-top:16px"><summary>全部已解锁的卡（'+all.length+'）</summary><div class="list" style="margin-top:10px">'+all.map(x=>'<div class="item"><span class="tag">'+esc(x.k)+'</span><b>'+nl(x.f)+'</b><small>'+nl(x.b)+'</small></div>').join("")+'</div></details></div>'}
+function grade(id,g){if(!id)return;const st=S.deck[id]||{b:0};let b=st.b||0;if(g===0)b=1;else if(g===2)b=Math.min(5,b+1);else b=Math.max(1,b);
+S.deck[id]={b,due:addDays(today(),g===0?1:IV[b])};DK.cur=null;DK.flip=false;if(!due().length){dayRec().deck=true;toast("今天的卡背完了")}save();rDeck()}
+
+function rArsenal(){const v=$("#v-arsenal");
+v.innerHTML='<div class="wrap"><h1>武器库</h1><p class="lead">对练和卡组背后的全部材料。先看“劣势变反差”，那是按你的底子定的。</p>'
++'<div class="secnav scroll">'+[["a-me","我的底子"],["a-conv","劣势变反差"],["a-bel","核心信念"],["a-ift","预案"],["a-hum","幽默武器"],["a-en","英文救场句"],["a-pow","权力场"]].map(([id,n])=>'<button class="chip" data-act="jump" data-v="'+id+'">'+n+'</button>').join("")+'</div>'
++'<section id="a-me"><h2>我的底子</h2><p class="mute">教练打分、复盘和出新题都会参考这段。说错了或者变了，直接改。</p><div class="field"><textarea id="me" style="min-height:130px">'+esc(S.me)+'</textarea></div><button class="btn sm" data-act="saveme">保存</button></section>'
++'<section id="a-conv"><h2>劣势变反差</h2><table class="stack"><thead><tr><th>你的特点</th><th>别人读成</th><th>代价</th><th>转换动作</th><th>练法</th></tr></thead><tbody>'+CONV.map(c=>'<tr><td><b>'+esc(c.a)+'</b></td><td>'+esc(c.r)+'</td><td>'+esc(c.c)+'</td><td>'+esc(c.m)+'</td><td>'+esc(c.d)+'</td></tr>').join("")+'</tbody></table></section>'
++'<section id="a-bel"><h2>核心信念</h2><p class="mute">每条都有实验依据。不是让你相信自己，是让你相信数据。</p><div class="list two">'+BEL.map(b=>'<div class="item"><b>'+esc(b.t)+'</b><p>'+esc(b.ev)+'</p><p class="act">'+esc(b.act)+'</p></div>').join("")+'</div></section>'
++'<section id="a-ift"><h2>如果……就……</h2><p class="mute">每天解锁两条进卡组，背到不用想。</p><div class="list two">'+IFT.map((x,i)=>'<div class="item ift"><b>如果'+esc(x.if)+'</b><p>就'+esc(x.then)+'</p><small>第'+(Math.floor(i/2)+1)+'天进卡组</small></div>').join("")+'</div></section>'
++'<section id="a-hum"><h2>幽默武器</h2><p class="mute">你的强项，练成随时能掏出来的招。每天解锁一招。</p><div class="list two">'+HUM.map(h=>'<div class="item"><b>'+esc(h.n)+'</b><p>'+esc(h.how)+'</p><p>'+esc(h.zh)+'</p><p class="enl">'+esc(h.en)+'</p><small>用在：'+esc(h.use)+'。别用在：'+esc(h.no)+'。</small></div>').join("")+'</div><div class="panel redline" style="margin-top:12px"><b>幽默红线</b><p>'+esc(HRED)+'</p></div></section>'
++'<section id="a-en"><h2>英文救场句</h2><p class="mute">全是简单词。慢、短、停顿，本来就是高地位。</p><table class="stack"><thead><tr><th>场合</th><th>句子</th></tr></thead><tbody>'+ENL.map(e=>'<tr><td>'+esc(e.cue)+'</td><td class="enl">'+esc(e.en)+'</td></tr>').join("")+'</tbody></table></section>'
++'<section id="a-pow"><h2>权力场</h2><p class="mute">马基雅维利有用的那一半：看清利益、位置和谁拍板。</p><div class="list two">'+POW.map(p=>'<div class="item"><b>'+esc(p.t)+'</b><p>'+esc(p.d)+'</p></div>').join("")+'</div><div class="panel redline" style="margin-top:12px"><p>'+esc(PRED)+'</p></div></section></div>'}
+
+const R={today:rToday,arena:rArena,live:rLive,review:rReview,deck:rDeck,arsenal:rArsenal};
+function route(){const h=(tfRoute.hash||"#today").slice(1),v=VIEWS.includes(h)?h:"today";
+for(const n of VIEWS){const el=document.getElementById("v-"+n);if(el)el.hidden=n!==v}
+document.querySelectorAll("#tabs a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+v));
+if(v!=="arena")stopTimer();R[v]();header();if(v==="arena"&&M){if(!tick)startTimer();focusReply()}}
+function cur(){const h=(tfRoute.hash||"#today").slice(1);return VIEWS.includes(h)?h:"today"}
+function soft(){const v=cur();if(v==="arsenal")return;R[v]()}
+function copy(t){if(!t)return;try{navigator.clipboard.writeText(t).then(()=>toast("已复制"),()=>toast("复制不了，长按手动复制"))}catch(e){toast("复制不了，长按手动复制")}}
+function mic(){if(!DIC)return;if(listening){DIC.stop().catch(()=>{});return}DIC.start().catch(e=>{if(e&&e.code==="not_granted"){S.prefs.voice=false;save();toast("没开麦克风权限，先打字");rArena()}})}
+
+document.addEventListener("click",e=>{const el=e.target.closest("[data-act]");if(!el)return;const a=el.dataset.act,v=el.dataset.v,id=el.dataset.id;
+switch(a){
+case "boot":dayRec().open=true;save();rToday();break;
+case "fight":fight(id,false);break;
+case "quick":fight(id,true);break;
+case "send":send(false);break;
+case "mic":mic();break;
+case "endm":debrief();break;
+case "quit":stopTimer();if(M&&M.ctl)M.ctl.abort();if(TTS)try{TTS.stop()}catch(x){}M=null;rArena();window.scrollTo(0,0);break;
+case "retry":if(M){const k=M.retry;M.err="";M.retry="";if(k==="opp")oppTurn();else if(k==="deb"){M.ended=false;debrief()}}break;
+case "undo":undo();break;
+case "again":if(M)fight(M.sc.id,M.offline);break;
+case "next":nextScen();break;
+case "self":recordQuick(+v);break;
+case "addcard":if(M&&M.deb&&M.deb.rule&&!M.cardAdded){S.own.push({id:"o_"+Date.now().toString(36),f:M.sc.t,b:M.deb.rule});M.cardAdded=true;save();rArena();toast("进卡组了")}break;
+case "addmis":if(M&&M.deb&&M.deb.mission&&!M.misAdded){S.extra.unshift({id:"x"+Date.now().toString(36),t:M.deb.mission,d:today(),done:false});if(S.extra.length>30)S.extra.length=30;M.misAdded=true;save();rArena();toast("加到实战了")}break;
+case "press":S.prefs.press=+v;save();rArena();break;
+case "timer":S.prefs.timer=+v;save();rArena();break;
+case "sharp":S.prefs.sharp=v==="1";save();rArena();break;
+case "voice":S.prefs.voice=!S.prefs.voice;save();rArena();break;
+case "tts":S.prefs.tts=!S.prefs.tts;save();rArena();break;
+case "flt":F=v;rArena();break;
+case "gen":gen();break;
+case "finish":finish();break;
+case "mopen":LF={kind:el.dataset.k,i:el.dataset.k==="lad"?+el.dataset.i:el.dataset.i,res:"",note:""};rLive();break;
+case "mres":if(LF){const n=$("#mnote");if(n)LF.note=n.value;LF.res=v;rLive()}break;
+case "msave":msave();break;
+case "mcancel":LF=null;rLive();break;
+case "lvset":S.lv=+v;save();rLive();break;
+case "rkind":RV.kind=RV.kind===v?"":v;rReview();break;
+case "rev":doReview();break;
+case "rclear":RV={kind:"",who:"",text:"",goal:"",result:""};RR=null;RE="";rReview();break;
+case "copy":copy(RR&&RR.next);break;
+case "radd":if(RR&&RR.rule&&!RR.added){S.own.push({id:"o_"+Date.now().toString(36),f:"复盘："+(RV.who||RV.kind||"真实互动"),b:RR.rule});RR.added=true;save();rReview();toast("进卡组了")}break;
+case "flip":DK.flip=true;rDeck();break;
+case "grade":grade(DK.cur,+v);break;
+case "allcards":S.prefs.all=!S.prefs.all;save();rDeck();break;
+case "jump":{const t=document.getElementById(v);if(t)t.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});break}
+case "saveme":{const t=$("#me");S.me=(t&&t.value.trim())||ME0;save();toast("保存了");break}
+}});
+document.addEventListener("input",e=>{const t=e.target;if(t.id==="reply"&&M)M.draft=t.value;else if(t.dataset&&t.dataset.rv)RV[t.dataset.rv]=t.value});
+document.addEventListener("keydown",e=>{if(e.target&&e.target.id==="reply"&&e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();send(false)}});
+addEventListener("hashchange",route);
+route();
+
+const CL=window.__offlineOffline;
+const use=n=>(CL&&typeof CL.use==="function")?Promise.resolve().then(()=>CL.use(n)).catch(()=>null):Promise.resolve(null);
+use("sample").then(f=>{AI=typeof f==="function"?f:null;if(AI)soft()});
+use("tts").then(t=>{TTS=t||null;if(TTS)soft()});
+use("dictation").then(d=>{DIC=d||null;if(!DIC)return;try{
+DIC.onFinal(({text})=>{if(!M)return;const ta=$("#reply");M.draft=((ta?ta.value:M.draft)+" "+str(text)).trim();if(ta)ta.value=M.draft;const p=$("#partial");if(p)p.textContent=""});
+DIC.onPartial(({text})=>{const p=$("#partial");if(p)p.textContent=str(text)});
+DIC.onState(({state})=>{listening=state==="listening";const b=$("#mic");if(b){b.textContent=listening?"停止说话":"说话输入";b.classList.toggle("live",listening)}})}catch(x){}soft()});
+use("db").then(async d=>{db=d||null;if(!db){sync("本机保存");return}sync("同步中……");
+const tm=setTimeout(()=>sync("云端暂时连不上，先存在本机"),10000);
+try{const snap=await db.doc("state/me").get();clearTimeout(tm);
+if(snap.exists){const r=JSON.parse(JSON.stringify(snap.data()||{}));if(r.state&&(r.at||0)>(S.at||0)){S=merge(r.state);try{TFstore.setItem(LS,JSON.stringify(S))}catch(x){}soft();header()}else if((S.at||0)>(r.at||0))push()}
+else if(S.at)push();
+sync("云端已连上")}catch(e){clearTimeout(tm);sync("云端没连上，本机保存")}
+if(cur()==="today")rToday()});
+}
+</script>
+</body>
+</html>
