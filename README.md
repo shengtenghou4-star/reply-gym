@@ -1,5 +1,7 @@
 # 魅力拳馆 · Reply Gym
 
+[Hugging Face · Live practice](https://huggingface.co/spaces/shengtenghou4/reply-gym)
+
 [在线试用 / Try it](https://shengtenghou4-star.github.io/reply-gym/) · [离线下载 / Download](https://github.com/shengtenghou4-star/reply-gym/releases/download/v1.0.0-rc.2/reply-gym.html) · [反馈 / Issues](https://github.com/shengtenghou4-star/reply-gym/issues)
 
 **对方只剩五分钟，你还怎么开口？**
